@@ -54,3 +54,10 @@ def test_offers_streams_ndjson_events(client, monkeypatch):
 def test_offers_requires_all_fields(client):
     response = client.get("/offers?street=Hauptstrasse&plz=10115&city=Berlin")
     assert response.status_code == 400
+
+
+# The index page lists the demo addresses for the "no offers" notice
+def test_index_lists_demo_addresses(client):
+    response = client.get("/")
+    assert b"Unter den Linden 77, 10117 Berlin" in response.data
+    assert b'id="offline-notice"' in response.data

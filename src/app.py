@@ -56,7 +56,8 @@ def get_offers():
 
 @app.route("/")
 def index():
-    return render_template("index.html", last_search=session.get("last_search", {}))
+    return render_template("index.html", last_search=session.get("last_search", {}),
+                           demo_addresses=config.DEMO_ADDRESSES)
 
 
 @app.route("/autocomplete")

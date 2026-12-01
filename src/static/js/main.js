@@ -151,6 +151,17 @@ document.addEventListener('DOMContentLoaded', () => {
         searchBtn.addEventListener('click', triggerSearch);
     }
 
+    // Demo address buttons (shown when an address has no offers): fill the form and search
+    document.querySelectorAll('.demo-address').forEach(btn => {
+        btn.addEventListener('click', () => {
+            streetInput.value = btn.dataset.street;
+            houseNumberInput.value = btn.dataset.houseNumber;
+            plzInput.value = btn.dataset.plz;
+            cityInput.value = btn.dataset.city;
+            triggerSearch();
+        });
+    });
+
     // If all address fields are present, trigger search
     if (street && houseNumber && plz && city) {
         triggerSearch();

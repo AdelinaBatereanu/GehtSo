@@ -47,3 +47,12 @@ SERVUSSPEED_USERNAME = os.getenv("SERVUSSPEED_USERNAME")
 SERVUSSPEED_PASSWORD = os.getenv("SERVUSSPEED_PASSWORD")
 PINGPERFECT_CLIENT_ID = os.getenv("PINGPERFECT_CLIENT_ID")
 PINGPERFECT_SIGNATURE_SECRET = os.getenv("PINGPERFECT_SIGNATURE_SECRET")
+
+# Addresses with recorded offers (Römerberg has no WebWunder recording).
+DEMO_ADDRESSES = [
+    {"street": "Unter den Linden", "house_number": "77", "plz": "10117", "city": "Berlin"},
+    {"street": "Marienplatz", "house_number": "1", "plz": "80331", "city": "München"},
+    {"street": "Königsallee", "house_number": "14", "plz": "40212", "city": "Düsseldorf"},
+    {"street": "Mönckebergstraße", "house_number": "1", "plz": "20095", "city": "Hamburg"},
+    {"street": "Römerberg", "house_number": "23", "plz": "60311", "city": "Frankfurt am Main"},
+]

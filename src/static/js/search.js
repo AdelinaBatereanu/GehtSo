@@ -1,4 +1,4 @@
-import { showLoading, showSlogan, showMainContent } from "./ui.js";
+import { showLoading, showSlogan, showMainContent, showOfflineNotice } from "./ui.js";
 import { state, updateResults, applyFiltersAndUpdateResults } from "./main.js";
 
 // --- Main search trigger ---
@@ -76,9 +76,14 @@ export async function triggerSearch() {
     showMainContent();
 
     // Handle streaming response
-    await handleStreamingResponse(response, state.allOffers);
+    const summary = await handleStreamingResponse(response, state.allOffers);
 
     document.getElementById('loading-spinner').classList.add('d-none');
+    // No provider had offers and at least one failed: explain and offer the demo addresses
+    if (summary && summary.total_offers === 0 && summary.failed_providers.length > 0) {
+        showOfflineNotice();
+        return;
+    }
     // Always show sorted offers and update summary
     applyFiltersAndUpdateResults();
 }
