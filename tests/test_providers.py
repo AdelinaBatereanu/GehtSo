@@ -146,3 +146,11 @@ def test_byteme_request_and_response_summary():
     assert public["method"] == "GET"
     assert "houseNumber=5A" in public["url"] and public["headers"] == {"X-Api-Key": "•••"}
     assert ByteMeFetcher().describe_response(BYTEME_CSV) == "CSV with 3 rows"
+
+
+def test_pingperfect_requests_are_signed_and_masked():
+    requests = PingPerfectFetcher().describe_requests(Address("Hauptstrasse", "5A", "10115", "Berlin"))
+    assert [r.method for r in requests] == ["POST", "POST"]
+    assert ['"wantsFiber":true' in r.body for r in requests] == [True, False]
+    public = requests[0].to_public()
+    assert public["headers"]["X-Signature"] == "•••" and public["headers"]["X-Timestamp"].isdigit()
