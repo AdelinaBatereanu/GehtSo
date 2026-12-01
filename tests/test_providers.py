@@ -138,3 +138,11 @@ def test_webwunder_parse_applies_voucher_cap():
 def test_webwunder_envelope_escapes_address():
     envelope = build_envelope(Address("A<b>", "1", "10115", "Berlin"), True, "dsl")
     assert "A&lt;b&gt;" in envelope and "<gs:connectionEnum>DSL</gs:connectionEnum>" in envelope
+
+
+def test_byteme_request_and_response_summary():
+    [request] = ByteMeFetcher().describe_requests(Address("Hauptstrasse", "5A", "10115", "Berlin"))
+    public = request.to_public()
+    assert public["method"] == "GET"
+    assert "houseNumber=5A" in public["url"] and public["headers"] == {"X-Api-Key": "•••"}
+    assert ByteMeFetcher().describe_response(BYTEME_CSV) == "CSV with 3 rows"

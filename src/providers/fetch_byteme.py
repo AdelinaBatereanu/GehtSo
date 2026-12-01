@@ -2,11 +2,9 @@
 import csv
 import io
 
-import requests
-
 from src import config
 from src.models import Address, Installation, Offer, promo_price
-from .base import ProviderFetcher
+from .base import ProviderFetcher, RequestSpec
 
 BASE_URL = "https://byteme.gendev7.check24.fun/app/api/products/data"
 
@@ -18,16 +16,23 @@ def _int_or_none(value):
 class ByteMeFetcher(ProviderFetcher):
     name = "ByteMe"
 
-    def fetch_raw(self, address: Address) -> str:
+    def describe_requests(self, address: Address) -> list[RequestSpec]:
         params = {
             "street": address.street,
             "houseNumber": address.house_number,
             "city": address.city,
             "plz": address.plz,
         }
-        response = requests.get(BASE_URL, params=params, headers={"X-Api-Key": config.BYTEME_API_KEY}, timeout=10)
-        response.raise_for_status()
-        return response.text
+        return [RequestSpec("GET", BASE_URL, params=params, headers={"X-Api-Key": config.BYTEME_API_KEY or ""},
+                            secret_keys=("X-Api-Key",))]
+
+    def fetch_raw(self, address: Address) -> str:
+        [request] = self.describe_requests(address)
+        return request.send(timeout=10).text
+
+    def describe_response(self, raw: str) -> str:
+        rows = max(len(raw.strip().splitlines()) - 1, 0)
+        return f"CSV with {rows} rows"
 
     def parse(self, raw: str) -> list[Offer]:
         """
