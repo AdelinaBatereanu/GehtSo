@@ -1,144 +1,75 @@
-import os
+"""VerbynDich: paginated API where the offer details are only available as German free text."""
 import re
-import asyncio
-import aiohttp
-import pandas as pd
-import numpy as np
 
+import requests
+
+from src import config
+from src.models import Address, Offer, promo_price
 from .base import ProviderFetcher
 
-from dotenv import load_dotenv
-load_dotenv()
-
-API_KEY = os.getenv("VERBYNDICH_API_KEY")
-
 BASE_URL = "https://verbyndich.gendev7.check24.fun/check24/data"
+MAX_PAGES = 100  # safety net in case the API never reports the last page
 
-async def fetch_offers_from_page(session, address, page):
-    """
-    Async function to fetch offers from a specific page
-    """
-    params = {
-        "apiKey": API_KEY,
-        "page": page,
+
+def _match(pattern: str, text: str, convert=str):
+    m = re.search(pattern, text)
+    return convert(m.group(1)) if m else None
+
+
+def parse_description(desc: str) -> dict:
+    """Extract the offer fields from the description text with regular expressions."""
+    cost = _match(r"Für nur (\d+)€ im Monat", desc, float)
+    percent = _match(r"einen Rabatt von (\d+)%", desc, int)
+    max_discount = _match(r"Rabatt beträgt (\d+)€", desc, float)
+    promo_months = _match(r"monatliche Rechnung bis zum (\d+)\. Monat", desc, int)
+    connection_type = _match(r"(\w+)-Verbindung", desc)
+
+    promo = None
+    if percent is not None and cost is not None:
+        promo = promo_price(cost, percent=percent, fixed_eur=max_discount, months=promo_months or 24)
+
+    return {
+        "cost_eur": cost,
+        "connection_type": connection_type.lower() if connection_type else None,
+        "speed_mbps": _match(r"einer Geschwindigkeit von (\d+) Mbit/s", desc, int),
+        "tv": _match(r"folgende Fernsehsender enthalten (\w+)\.", desc),
+        "duration_months": _match(r"Mindestvertragslaufzeit (\d+) Monate", desc, int),
+        "max_age": _match(r"nur für Personen unter (\d+) Jahren", desc, int),
+        "limit_from_gb": _match(r"Ab (\d+)GB pro Monat wird die Geschwindigkeit gedrosselt", desc, int),
+        "voucher_fixed_eur": max_discount,
+        "voucher_percent": percent,
+        "promo_price_eur": promo,
+        "after_two_years_eur": _match(r"Monat beträgt der monatliche Preis (\d+)€", desc, float),
     }
-    async with session.post(BASE_URL, params=params, data=address, allow_redirects=False, timeout=10) as response:
-        response.raise_for_status()
-        return await response.json()
 
-async def fetch_all_offers(address):
-    """
-    Fetches all offers for the given address from Verbyndich API asynchronously
-    """
-    print("Fetching offers from Verbyndich API...")
-    all_offers = []
-    page = 0
-
-    timeout = aiohttp.ClientTimeout(total=15)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        try:
-            data = await fetch_offers_from_page(session, address, page)
-            all_offers.append(data)
-            while not data["last"]:
-                page += 1
-                data = await fetch_offers_from_page(session, address, page)
-                all_offers.append(data)
-        except asyncio.TimeoutError:
-            print("Verbyndich API request timed out.")
-            return []
-
-    return all_offers
-
-def parse_description(desc):
-    """
-    Parses the description of the offer and extracts relevant information
-    Args:
-        desc (str): description of the offer
-    Returns:
-        dict: dictionary with extracted information
-    """
-    data = {}
-
-    data["cost_eur"] = float(m.group(1)) if (m := re.search(r"Für nur (\d+)€ im Monat", desc)) else np.nan
-    data["connection_type"] = m.group(1).lower() if (m := re.search(r"(\w+)-Verbindung", desc)) else pd.NA
-    data["speed_mbps"] = int(m.group(1)) if (m := re.search(r"einer Geschwindigkeit von (\d+) Mbit/s", desc)) else np.nan
-    data["tv"] = m.group(1) if (m := re.search(r"folgende Fernsehsender enthalten (\w+)\.", desc)) else pd.NA
-    data["duration_months"] = int(m.group(1)) if (m := re.search(r"Mindestvertragslaufzeit (\d+) Monate", desc)) else np.nan
-    data["max_age"] = int(m.group(1)) if (m := re.search(r"nur für Personen unter (\d+) Jahren", desc)) else np.nan
-    # searches for the limit and sets the unlimited flag
-    data["limit_from_gb"] = int(m.group(1)) if (m := re.search(r"Ab (\d+)GB pro Monat wird die Geschwindigkeit gedrosselt", desc)) else np.nan
-    # seaches for the max voucher value and promo duration
-    data["voucher_fixed_eur"] = float(m.group(1)) if (m := re.search(r"Rabatt beträgt (\d+)€", desc)) else np.nan
-    data["promo_duration_months"] = int(m.group(1)) if  (m := re.search(r"monatliche Rechnung bis zum (\d+)\. Monat", desc)) else np.nan
-    # searches for the voucher percent and calculates the promo price
-    discount = re.search(r"einen Rabatt von (\d+)%", desc)
-    if discount:
-        data["voucher_percent"] = int(discount.group(1))
-        # if voucher percent applied over voucher duration < max voucher value
-        # voucher in percent is used to calculate the promo price
-        if data["cost_eur"] * data["voucher_percent"] /100 * data["promo_duration_months"] < data["voucher_fixed_eur"]:
-            data["promo_price_eur"] = data["cost_eur"] - data["cost_eur"] * data["voucher_percent"] / 100 
-        # if voucher percent applied over voucher duration < max voucher value
-        # max voucher value is used to calculate the promo price
-        else: 
-            data["promo_price_eur"] = data["cost_eur"] - data["voucher_fixed_eur"] / data["promo_duration_months"]
-
-    data["after_two_years_eur"] = float(m.group(1)) if (m := re.search(r"Monat beträgt der monatliche Preis (\d+)€", desc)) else np.nan
-    return data
-
-def transform_offers(all_offers, provider="VerbynDich"):
-    """
-    Transforms the offers into a DataFrame with the required columns
-    Args:
-        all_offers (list): list of offers from Verbyndich API
-        provider (str): name of the provider
-    Returns:
-        pandas.DataFrame: DataFrame with the following columns:
-            provider, name, cost_eur, connection_type, speed_mbps,
-            tv, duration_months, max_age, limit_from_gb, unlimited,
-            voucher_fixed_eur, promo_duration_months, voucher_percent,
-            promo_price_eur, after_two_years_eur
-    """
-    offers_list = []
-    for offer in all_offers:
-        if not offer.get("valid", False):
-            continue    
-        d = {
-            "provider": provider,
-            "name": offer["product"],
-            **parse_description(offer["description"]),
-        }
-        offers_list.append(d)
-    df = pd.DataFrame(offers_list)
-    return df
 
 class VerbynDichFetcher(ProviderFetcher):
-    def get_offers(self, address_input):
-        """
-        Main function to fetch and transform offers from Verbyndich API
-        Args:
-            address_input = {
-                    "street": "Hauptstraße",
-                    "house_number": "5A",
-                    "plz": "10115",
-                    "city": "Berlin"
-                }
-        Returns:
-            pandas.DataFrame: DataFrame with the offers
-        """
-        address = ";".join([address_input[key] for key in ["street", "house_number", "city", "plz"]])
-        offers = asyncio.run(fetch_all_offers(address))
-        df = transform_offers(offers)
-        print(f"Found {len(df)} offers, Verbyndich")
-        return df
-        
-if __name__ == "__main__":
-    address = {
-            "street": "Hauptstrasse",
-            "house_number": "5A",
-            "plz": "10115",
-            "city": "Berlin"
-        }
-    df = VerbynDichFetcher.get_offers(address)
-    pd.set_option('display.max_columns', None)
-    print(df.head(10))
+    name = "VerbynDich"
+
+    def fetch_raw(self, address: Address) -> list[dict]:
+        body = ";".join([address.street, address.house_number, address.city, address.plz])
+        pages = []
+        with requests.Session() as session:
+            for page in range(MAX_PAGES):
+                response = session.post(
+                    BASE_URL,
+                    params={"apiKey": config.VERBYNDICH_API_KEY, "page": page},
+                    data=body,
+                    allow_redirects=False,
+                    timeout=10,
+                )
+                response.raise_for_status()
+                data = response.json()
+                pages.append(data)
+                if data.get("last", True):
+                    break
+        return pages
+
+    def parse(self, raw: list[dict]) -> list[Offer]:
+        offers = []
+        for page in raw:
+            if not page.get("valid", False):
+                continue
+            fields = parse_description(page["description"])
+            offers.append(Offer(provider=self.name, name=page["product"], **fields))
+        return offers

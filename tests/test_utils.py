@@ -8,21 +8,6 @@ def test_make_api_safe():
     assert for_string.make_api_safe("Straße 1") == "Strasse+1"
     assert for_string.make_api_safe("Café & Bar") == "Cafe+%26+Bar"
 
-# String to boolean conversion
-@pytest.mark.parametrize("val,expected", [
-    ("true", True),
-    ("True", True),
-    ("1", True),
-    ("false", False),
-    ("0", False),
-    ("no", False),
-    ("yes", True),
-    (True, True),
-    (False, False),
-])
-def test_str2bool(val, expected):
-    assert for_string.str2bool(val) == expected
-
 # --- Address Suggestions ---
 # Test fetching postal code suggestions
 def test_fetch_plz_suggestions(monkeypatch):

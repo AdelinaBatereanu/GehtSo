@@ -1,9 +1,6 @@
 import requests
-import os
-import json
 
-NOMINATIM_URL = os.getenv("NOMINATIM_URL")
-HEADERS = json.loads(os.getenv("HEADERS"))
+from src import config
 
 def fetch_plz_suggestions(query):
     """
@@ -22,7 +19,8 @@ def fetch_plz_suggestions(query):
         "addressdetails": 1,         # include breakdown into components
         "limit": 10                  # max results
     }
-    resp = requests.get(NOMINATIM_URL, params=params, headers=HEADERS)
+    resp = requests.get(config.NOMINATIM_URL, params=params, headers=config.NOMINATIM_HEADERS,
+                        timeout=config.NOMINATIM_TIMEOUT_SECONDS)
     resp.raise_for_status()
     results = resp.json()
 
@@ -58,7 +56,8 @@ def fetch_street_suggestions(query, city):
         "addressdetails": 1,         # include components
         "limit":          10         # max results
     }
-    resp = requests.get(NOMINATIM_URL, params=params, headers=HEADERS)
+    resp = requests.get(config.NOMINATIM_URL, params=params, headers=config.NOMINATIM_HEADERS,
+                        timeout=config.NOMINATIM_TIMEOUT_SECONDS)
     resp.raise_for_status()
     results = resp.json()
 
