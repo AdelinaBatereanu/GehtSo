@@ -537,3 +537,14 @@ ul.suggestions li:hover {
         padding-right: 0.9rem !important;
     }
 }
+
+/* phones: less padding around the address form */
+@media (max-width: 576px) {
+    .left-card-bg {
+        padding-top: 1.5rem !important;
+        padding-bottom: 1.5rem !important;
+    }
+    .address-card {
+        padding-top: 1.25rem !important;
+    }
+}
