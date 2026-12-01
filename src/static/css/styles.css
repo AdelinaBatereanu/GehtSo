@@ -518,3 +518,22 @@ ul.suggestions li:hover {
         min-height: 0;
     }
 }
+
+/* phones: summary/sort and share rows wrap cleanly */
+@media (max-width: 576px) {
+    #sort-filter-top {
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+        margin-top: 0.75rem;
+    }
+    #sort-filter-top label {
+        white-space: nowrap;
+    }
+    .share-container > span {
+        display: block;
+    }
+    .share-container .share-btn {
+        padding-left: 0 !important;
+        padding-right: 0.9rem !important;
+    }
+}
