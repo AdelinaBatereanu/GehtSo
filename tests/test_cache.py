@@ -31,7 +31,7 @@ def test_empty_results_are_not_written(tmp_path):
 
 def test_demo_addresses_hit_the_committed_cache():
     """Changing how cache keys are computed would silently break the demo."""
-    cache = OfferCache(config.CACHE_DIR, ttl_seconds=0)
+    cache = OfferCache(config.RECORDINGS_DIR, ttl_seconds=0)
     key = Address("Unter den Linden", "77", "10117", "Berlin").sanitized().cache_key()
-    assert (Path(config.CACHE_DIR) / f"ByteMe_{key}.json").exists()
+    assert (Path(config.RECORDINGS_DIR) / f"ByteMe_{key}.json").exists()
     assert cache.get("ByteMe", Address("Unter den Linden", "77", "10117", "Berlin").sanitized()).offers

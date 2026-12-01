@@ -8,6 +8,7 @@ from src.cache import OfferCache
 from src.models import Address
 from src.offer_service import OfferService
 from src.providers.registry import PROVIDERS
+from src.providers.replay import build_replay_providers, parse_simulation
 from src.utils import autocomplete, validation
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -15,12 +16,25 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 app = Flask(__name__)
 app.secret_key = config.APP_SECRET_KEY
 
-offer_service = OfferService(PROVIDERS, OfferCache(config.CACHE_DIR, config.CACHE_TTL_SECONDS))
+offer_service = OfferService(PROVIDERS, OfferCache(config.CACHE_DIR, config.CACHE_TTL_SECONDS),
+                             mode=config.PROVIDER_MODE)
+recordings = OfferCache(config.RECORDINGS_DIR, ttl_seconds=0)
+
+
+def providers_for_request():
+    """In replay mode, fresh simulated providers per search, optionally with simulated failures (?simulate=)."""
+    if config.PROVIDER_MODE != "replay":
+        return None  # the service's real providers
+    behaviors = parse_simulation(request.args.get("simulate", ""), [p.name for p in PROVIDERS])
+    return build_replay_providers(PROVIDERS, recordings, behaviors)
 
 
 @app.route("/offers")
 def get_offers():
-    """Stream the search as NDJSON events (see OfferService.search_events), provider by provider as they finish."""
+    """
+    Stream the search as NDJSON events (see OfferService.search_events), provider by provider as they finish.
+    Optional: refresh=1 skips fresh cache entries; simulate=ByteMe:down,WebWunder:flaky (replay mode only).
+    """
     fields = {key: request.args.get(key, "").strip() for key in ("street", "house_number", "plz", "city")}
     if not all(fields.values()):
         return jsonify({"error": "All address fields (street, house_number, plz, city) are required."}), 400
@@ -30,9 +44,11 @@ def get_offers():
         return jsonify({"error": "Invalid address."}), 400
 
     session["last_search"] = address.to_dict()
+    providers = providers_for_request()
+    force_refresh = request.args.get("refresh") == "1"
 
     def generate():
-        for event in offer_service.search_events(address.sanitized()):
+        for event in offer_service.search_events(address.sanitized(), providers, force_refresh):
             yield json.dumps(event) + "\n"
 
     return Response(stream_with_context(generate()), mimetype="application/x-ndjson")

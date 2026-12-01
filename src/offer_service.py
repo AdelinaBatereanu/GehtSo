@@ -54,7 +54,8 @@ class OfferService:
         self.cache = cache
         self.mode = mode
 
-    def search_events(self, address: Address, providers: list[ProviderFetcher] | None = None) -> Iterator[dict]:
+    def search_events(self, address: Address, providers: list[ProviderFetcher] | None = None,
+                      force_refresh: bool = False) -> Iterator[dict]:
         """
         The search as a stream of events, sent to the browser as NDJSON:
         search_started, then per provider a provider_result followed by its offers, then search_done.
@@ -64,7 +65,7 @@ class OfferService:
         yield {"type": "search_started", "mode": self.mode, "providers": [p.name for p in providers]}
 
         total, failed = 0, []
-        for result in self.search(address, providers):
+        for result in self.search(address, providers, force_refresh):
             elapsed_ms = int((time.perf_counter() - start) * 1000)
             yield {"type": "provider_result", "elapsed_ms": elapsed_ms, **result.to_dict()}
             for offer in result.offers:
@@ -76,29 +77,33 @@ class OfferService:
         yield {"type": "search_done", "elapsed_ms": int((time.perf_counter() - start) * 1000),
                "total_offers": total, "failed_providers": failed}
 
-    def search(self, address: Address, providers: list[ProviderFetcher] | None = None) -> Iterator[ProviderResult]:
-        """Query all providers in parallel and yield each result as soon as it is ready."""
+    def search(self, address: Address, providers: list[ProviderFetcher] | None = None,
+               force_refresh: bool = False) -> Iterator[ProviderResult]:
+        """
+        Query all providers in parallel and yield each result as soon as it is ready.
+        force_refresh skips fresh cache entries (they are still used as fallback if a provider fails).
+        """
         providers = providers or self.providers
         pool = ThreadPoolExecutor(max_workers=len(providers))
         try:
-            futures = [pool.submit(self._get_offers, provider, address) for provider in providers]
+            futures = [pool.submit(self._get_offers, provider, address, force_refresh) for provider in providers]
             for future in as_completed(futures):
                 yield future.result()
         finally:
             # If the client disconnects mid-stream, don't wait for slow providers.
             pool.shutdown(wait=False, cancel_futures=True)
 
-    def _get_offers(self, provider: ProviderFetcher, address: Address) -> ProviderResult:
+    def _get_offers(self, provider: ProviderFetcher, address: Address, force_refresh: bool) -> ProviderResult:
         start = time.perf_counter()
-        result = self._resolve(provider, address)
+        result = self._resolve(provider, address, force_refresh)
         result.duration_ms = int((time.perf_counter() - start) * 1000)
         logger.info("[%s] %s: %d offers (%d before cleanup) in %d ms",
                     result.provider, result.source.value, len(result.offers), result.raw_count, result.duration_ms)
         return result
 
-    def _resolve(self, provider: ProviderFetcher, address: Address) -> ProviderResult:
+    def _resolve(self, provider: ProviderFetcher, address: Address, force_refresh: bool) -> ProviderResult:
         cached = self.cache.get(provider.name, address)
-        if cached and self.cache.is_fresh(cached):
+        if cached and self.cache.is_fresh(cached) and not force_refresh:
             return ProviderResult(provider.name, Source.CACHE, offers=clean_offers(cached.offers),
                                   raw_count=len(cached.offers), cache_age_seconds=cached.age_seconds)
         try:

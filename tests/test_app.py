@@ -41,7 +41,7 @@ def test_offers_streams_ndjson_events(client, monkeypatch):
                   connection_type="dsl")
     monkeypatch.setattr("src.app.validation.validate_address", lambda *a: True)
     monkeypatch.setattr("src.app.offer_service.search",
-                        lambda address, providers=None: iter([ProviderResult("Fake", Source.LIVE, offers=[offer])]))
+                        lambda address, providers=None, force_refresh=False: iter([ProviderResult("Fake", Source.LIVE, offers=[offer])]))
     response = client.get("/offers?street=Hauptstrasse&house_number=5A&plz=10115&city=Berlin")
     assert response.status_code == 200
     events = [json.loads(line) for line in response.data.decode().split("\n") if line]
