@@ -3,15 +3,15 @@ Servus Speed: two-step REST API with basic auth. First a list of product IDs, th
 (slow, 10-15 s) details request per product, which are run concurrently.
 """
 import asyncio
+import base64
+import json
 import logging
 
 import aiohttp
-import requests
-from requests.auth import HTTPBasicAuth
 
 from src import config
 from src.models import Address, Installation, Offer, promo_price
-from .base import ProviderFetcher
+from .base import ProviderFetcher, RequestSpec
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,8 @@ class ServusSpeedFetcher(ProviderFetcher):
     name = "Servus Speed"
     max_attempts = 1  # a full fetch takes minutes; retrying the whole thing is not worth it
 
-    def fetch_raw(self, address: Address) -> list[dict]:
+    @staticmethod
+    def _body(address: Address) -> str:
         api_address = {
             "strasse": address.street,
             "hausnummer": address.house_number,
@@ -31,10 +32,35 @@ class ServusSpeedFetcher(ProviderFetcher):
             "stadt": address.city,
             "land": "DE",
         }
-        product_ids = self._fetch_product_ids(api_address)
+        return json.dumps({"address": api_address})
+
+    @staticmethod
+    def _headers() -> dict:
+        credentials = f"{config.SERVUSSPEED_USERNAME or ''}:{config.SERVUSSPEED_PASSWORD or ''}"
+        return {"Authorization": "Basic " + base64.b64encode(credentials.encode()).decode(),
+                "Content-Type": "application/json"}
+
+    def _product_ids_request(self, address: Address) -> RequestSpec:
+        return RequestSpec("POST", BASE_URL + "/api/external/available-products", headers=self._headers(),
+                           body=self._body(address), secret_keys=("Authorization",))
+
+    def _details_request(self, address: Address, product_id: str) -> RequestSpec:
+        return RequestSpec("POST", f"{BASE_URL}/api/external/product-details/{product_id}", headers=self._headers(),
+                           body=self._body(address), secret_keys=("Authorization",),
+                           note=f"one request per product ID from the first response, "
+                                f"{MAX_CONCURRENT_DETAIL_REQUESTS} at a time")
+
+    def describe_requests(self, address: Address) -> list[RequestSpec]:
+        return [self._product_ids_request(address), self._details_request(address, "{productId}")]
+
+    def fetch_raw(self, address: Address) -> list[dict]:
+        response = self._product_ids_request(address).send(timeout=30)
+        product_ids = response.json().get("availableProducts")
+        if not isinstance(product_ids, list):
+            raise ValueError(f"expected a list of product IDs, got {product_ids!r}")
         if not product_ids:
             return []
-        details = asyncio.run(self._fetch_all_details(product_ids, api_address))
+        details = asyncio.run(self._fetch_all_details(address, product_ids))
         ok = [d for d in details if isinstance(d, dict)]
         failed = len(details) - len(ok)
         if failed:
@@ -43,34 +69,24 @@ class ServusSpeedFetcher(ProviderFetcher):
             raise RuntimeError("all product detail requests failed")
         return ok
 
-    def _fetch_product_ids(self, api_address: dict) -> list[str]:
-        response = requests.post(
-            BASE_URL + "/api/external/available-products",
-            json={"address": api_address},
-            auth=HTTPBasicAuth(config.SERVUSSPEED_USERNAME, config.SERVUSSPEED_PASSWORD),
-            timeout=30,
-        )
-        response.raise_for_status()
-        product_ids = response.json().get("availableProducts")
-        if not isinstance(product_ids, list):
-            raise ValueError(f"expected a list of product IDs, got {product_ids!r}")
-        return product_ids
-
-    async def _fetch_all_details(self, product_ids: list[str], api_address: dict) -> list:
+    async def _fetch_all_details(self, address: Address, product_ids: list[str]) -> list:
         semaphore = asyncio.Semaphore(MAX_CONCURRENT_DETAIL_REQUESTS)
-        auth = aiohttp.BasicAuth(config.SERVUSSPEED_USERNAME or "", config.SERVUSSPEED_PASSWORD or "")
         timeout = aiohttp.ClientTimeout(total=30)
 
-        async with aiohttp.ClientSession(timeout=timeout, auth=auth) as session:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
             async def fetch_one(product_id: str) -> dict:
+                request = self._details_request(address, product_id)
                 async with semaphore:
-                    url = f"{BASE_URL}/api/external/product-details/{product_id}"
-                    async with session.post(url, json={"address": api_address}) as resp:
+                    async with session.request(request.method, request.url, headers=request.headers,
+                                               data=request.body) as resp:
                         resp.raise_for_status()
                         return await resp.json()
 
             # return_exceptions: one slow or broken product should not discard the others
             return await asyncio.gather(*(fetch_one(pid) for pid in product_ids), return_exceptions=True)
+
+    def describe_response(self, raw: list[dict]) -> str:
+        return f"{len(raw)} product details"
 
     def parse(self, raw: list[dict]) -> list[Offer]:
         offers = []

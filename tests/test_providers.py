@@ -154,3 +154,12 @@ def test_pingperfect_requests_are_signed_and_masked():
     assert ['"wantsFiber":true' in r.body for r in requests] == [True, False]
     public = requests[0].to_public()
     assert public["headers"]["X-Signature"] == "•••" and public["headers"]["X-Timestamp"].isdigit()
+
+
+def test_servusspeed_requests_use_basic_auth_and_describe_the_detail_step():
+    ids_request, details_request = ServusSpeedFetcher().describe_requests(Address("Hauptstrasse", "5A", "10115", "Berlin"))
+    assert ids_request.url.endswith("/available-products")
+    assert ids_request.headers["Authorization"].startswith("Basic ")
+    assert ids_request.to_public()["headers"]["Authorization"] == "•••"
+    assert details_request.url.endswith("/product-details/{productId}") and details_request.note
+    assert '"strasse": "Hauptstrasse"' in ids_request.body
