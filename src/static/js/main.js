@@ -145,11 +145,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Search button event
-    const searchBtn = document.getElementById('search-btn');
-    if (searchBtn) {
-        searchBtn.addEventListener('click', triggerSearch);
-    }
+    // Search: the button submits the form, so Enter in any field searches too
+    document.getElementById('address-form').addEventListener('submit', event => {
+        event.preventDefault();
+        triggerSearch();
+    });
 
     // Demo address buttons (shown when an address has no offers): fill the form and search
     document.querySelectorAll('.demo-address').forEach(btn => {
