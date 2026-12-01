@@ -105,33 +105,34 @@ function validateAddress(street, houseNumber, plz, city, errorDiv) {
     }
 }
 
-// Handle streaming response
+// Handle streaming response: NDJSON events, one JSON object per line.
+// Only "offer" events matter for the result list; the others describe what happens
+// per provider and are used by the /dev view.
 async function handleStreamingResponse(response, allOffers) {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    let summary = null;
 
     while (true) {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
 
-        // Split buffer into complete JSON objects
-        let offers = buffer.split('\n');
-        buffer = offers.pop(); // last chunk may be incomplete
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // last line may be incomplete
 
-        // Process each complete offer
-        for (let offerStr of offers) {
-            if (!offerStr.trim()) continue;
-            try {
-                let offer = JSON.parse(offerStr);
-                allOffers.push(offer);
-                // Update summary and results
-                applyFiltersAndUpdateResults();
-            } catch (e) {
-                // incomplete JSON, wait for more data
+        for (const line of lines) {
+            if (!line.trim()) continue;
+            const event = JSON.parse(line);
+            if (event.type === 'offer') {
+                allOffers.push(event.offer);
+            } else if (event.type === 'provider_result') {
+                applyFiltersAndUpdateResults(); // render once per provider, not once per offer
+            } else if (event.type === 'search_done') {
+                summary = event;
             }
         }
     }
+    return summary;
 }
-

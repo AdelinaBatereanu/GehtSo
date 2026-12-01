@@ -70,3 +70,18 @@ def test_failure_without_cache_reports_error(cache):
     result = run(FakeProvider(fail=True), cache)
     assert result.source == Source.NONE
     assert result.offers == [] and result.error
+
+
+def test_search_events_report_each_provider_and_a_summary(cache):
+    service = OfferService([FakeProvider(offers=[OFFER, OFFER])], cache, mode="live")
+    events = list(service.search_events(ADDRESS))
+    assert [e["type"] for e in events] == ["search_started", "provider_result", "offer", "search_done"]
+    assert events[0]["providers"] == ["Fake"] and events[0]["mode"] == "live"
+    assert events[1]["raw_count"] == 2 and events[1]["count"] == 1 and events[1]["source"] == "live"
+    assert events[3] == {**events[3], "total_offers": 1, "failed_providers": []}
+
+
+def test_search_events_list_failed_providers(cache):
+    events = list(OfferService([FakeProvider(fail=True)], cache).search_events(ADDRESS))
+    assert events[-1]["failed_providers"] == ["Fake"]
+    assert events[-1]["total_offers"] == 0

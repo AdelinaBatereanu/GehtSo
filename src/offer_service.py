@@ -49,15 +49,39 @@ class ProviderResult:
 
 
 class OfferService:
-    def __init__(self, providers: list[ProviderFetcher], cache: OfferCache):
+    def __init__(self, providers: list[ProviderFetcher], cache: OfferCache, mode: str = "live"):
         self.providers = providers
         self.cache = cache
+        self.mode = mode
 
-    def search(self, address: Address) -> Iterator[ProviderResult]:
+    def search_events(self, address: Address, providers: list[ProviderFetcher] | None = None) -> Iterator[dict]:
+        """
+        The search as a stream of events, sent to the browser as NDJSON:
+        search_started, then per provider a provider_result followed by its offers, then search_done.
+        """
+        providers = providers or self.providers
+        start = time.perf_counter()
+        yield {"type": "search_started", "mode": self.mode, "providers": [p.name for p in providers]}
+
+        total, failed = 0, []
+        for result in self.search(address, providers):
+            elapsed_ms = int((time.perf_counter() - start) * 1000)
+            yield {"type": "provider_result", "elapsed_ms": elapsed_ms, **result.to_dict()}
+            for offer in result.offers:
+                yield {"type": "offer", "offer": offer.to_dict()}
+            total += len(result.offers)
+            if result.error:
+                failed.append(result.provider)
+
+        yield {"type": "search_done", "elapsed_ms": int((time.perf_counter() - start) * 1000),
+               "total_offers": total, "failed_providers": failed}
+
+    def search(self, address: Address, providers: list[ProviderFetcher] | None = None) -> Iterator[ProviderResult]:
         """Query all providers in parallel and yield each result as soon as it is ready."""
-        pool = ThreadPoolExecutor(max_workers=len(self.providers))
+        providers = providers or self.providers
+        pool = ThreadPoolExecutor(max_workers=len(providers))
         try:
-            futures = [pool.submit(self._get_offers, provider, address) for provider in self.providers]
+            futures = [pool.submit(self._get_offers, provider, address) for provider in providers]
             for future in as_completed(futures):
                 yield future.result()
         finally:

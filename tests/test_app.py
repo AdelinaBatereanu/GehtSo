@@ -30,8 +30,10 @@ def test_autocomplete_invalid(client):
     response = client.get("/autocomplete?q=&field=plz")
     assert response.status_code == 400
 
-# Test that /offers streams one JSON object per line, built from the offer service results
-def test_offers_streams_ndjson(client, monkeypatch):
+# Test that /offers streams the search events as NDJSON, one JSON object per line
+def test_offers_streams_ndjson_events(client, monkeypatch):
+    import json
+
     from src.models import Offer
     from src.offer_service import ProviderResult, Source
 
@@ -39,12 +41,13 @@ def test_offers_streams_ndjson(client, monkeypatch):
                   connection_type="dsl")
     monkeypatch.setattr("src.app.validation.validate_address", lambda *a: True)
     monkeypatch.setattr("src.app.offer_service.search",
-                        lambda address: iter([ProviderResult("Fake", Source.LIVE, offers=[offer, offer])]))
+                        lambda address, providers=None: iter([ProviderResult("Fake", Source.LIVE, offers=[offer])]))
     response = client.get("/offers?street=Hauptstrasse&house_number=5A&plz=10115&city=Berlin")
     assert response.status_code == 200
-    lines = [line for line in response.data.decode().split("\n") if line]
-    assert len(lines) == 2
-    assert '"cost_first_years_eur": 40.0' in lines[0]
+    events = [json.loads(line) for line in response.data.decode().split("\n") if line]
+    assert [e["type"] for e in events] == ["search_started", "provider_result", "offer", "search_done"]
+    assert events[2]["offer"]["cost_first_years_eur"] == 40.0
+    assert events[3]["total_offers"] == 1
 
 
 # Test that /offers rejects incomplete addresses

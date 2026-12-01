@@ -20,7 +20,7 @@ offer_service = OfferService(PROVIDERS, OfferCache(config.CACHE_DIR, config.CACH
 
 @app.route("/offers")
 def get_offers():
-    """Stream offers for an address as NDJSON (one offer per line), provider by provider as they finish."""
+    """Stream the search as NDJSON events (see OfferService.search_events), provider by provider as they finish."""
     fields = {key: request.args.get(key, "").strip() for key in ("street", "house_number", "plz", "city")}
     if not all(fields.values()):
         return jsonify({"error": "All address fields (street, house_number, plz, city) are required."}), 400
@@ -32,9 +32,8 @@ def get_offers():
     session["last_search"] = address.to_dict()
 
     def generate():
-        for result in offer_service.search(address.sanitized()):
-            for offer in result.offers:
-                yield json.dumps(offer.to_dict()) + "\n"
+        for event in offer_service.search_events(address.sanitized()):
+            yield json.dumps(event) + "\n"
 
     return Response(stream_with_context(generate()), mimetype="application/x-ndjson")
 
