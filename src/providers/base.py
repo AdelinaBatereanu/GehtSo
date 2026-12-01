@@ -18,6 +18,7 @@ class ProviderError(Exception):
     def __init__(self, provider: str, message: str, attempts: int = 1):
         super().__init__(f"[{provider}] {message}")
         self.provider = provider
+        self.message = message
         self.attempts = attempts
 
 

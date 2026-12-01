@@ -112,8 +112,8 @@ class OfferService:
             if cached:
                 return ProviderResult(provider.name, Source.STALE_CACHE, offers=clean_offers(cached.offers),
                                       raw_count=len(cached.offers), attempts=exc.attempts,
-                                      cache_age_seconds=cached.age_seconds, error=str(exc))
-            return ProviderResult(provider.name, Source.NONE, attempts=exc.attempts, error=str(exc))
+                                      cache_age_seconds=cached.age_seconds, error=exc.message)
+            return ProviderResult(provider.name, Source.NONE, attempts=exc.attempts, error=exc.message)
 
         offers = clean_offers(fetched.offers)
         self.cache.put(provider.name, address, offers)
