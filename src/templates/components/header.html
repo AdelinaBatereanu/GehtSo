@@ -1,9 +1,12 @@
 <!--Header-->
 <header class="py-4 mb-4">
     <div class="container-fluid">
-        <div class="d-flex align-items-center" style="margin-left: 4rem;">
-            <img src="{{ url_for('static', filename='images/GehtSo.svg') }}" alt="Logo" style="height: 3rem; width: auto;">
+        <div class="d-flex align-items-center" style="margin-left: 4rem; margin-right: 4rem;">
+            <a href="{{ url_for('index') }}">
+                <img src="{{ url_for('static', filename='images/GehtSo.svg') }}" alt="GehtSo home" style="height: 3rem; width: auto;">
+            </a>
             <span class="ms-4 fs-4 fw-500">Compare internet plans</span>
-        </div>        
+            <a href="{{ url_for('dev') }}" class="ms-auto text-white header-link">Behind the scenes</a>
+        </div>
     </div>
 </header>

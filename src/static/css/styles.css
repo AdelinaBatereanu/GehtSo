@@ -357,6 +357,13 @@ ul.suggestions li:hover {
         margin-right: 0.75rem;
     }
 }
+.header-link {
+    text-decoration: none;
+}
+.header-link:hover {
+    text-decoration: underline;
+    color: #fff;
+}
 .dev-simulate-grid {
     display: grid;
     grid-template-columns: max-content minmax(7rem, 9rem) max-content minmax(7rem, 9rem);
