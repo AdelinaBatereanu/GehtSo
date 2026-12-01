@@ -3,6 +3,7 @@ import pytest
 from src.cache import OfferCache
 from src.models import Address, Offer
 from src.offer_service import OfferService, Source
+from src.providers.fetch_byteme import ByteMeFetcher
 from src.providers.replay import Behavior, ReplayFetcher, build_replay_providers, parse_simulation
 
 ADDRESS = Address("Hauptstrasse", "5A", "10115", "Berlin")
@@ -23,7 +24,9 @@ def runtime_cache(tmp_path):
 
 
 def replay(recordings, behavior=Behavior.NORMAL, max_attempts=2):
-    fetcher = ReplayFetcher("ByteMe", max_attempts, recordings, behavior, latency_seconds=0)
+    real = ByteMeFetcher()
+    real.max_attempts = max_attempts
+    fetcher = ReplayFetcher(real, recordings, behavior, latency_seconds=0)
     fetcher.retry_delay_seconds = 0
     return fetcher
 
@@ -82,3 +85,12 @@ def test_replay_providers_mirror_real_retry_policy(recordings):
     assert [p.name for p in replayed] == [p.name for p in PROVIDERS]
     assert [p.max_attempts for p in replayed] == [p.max_attempts for p in PROVIDERS]
     assert replayed[0].behavior == Behavior.DOWN
+
+
+def test_replay_shows_the_real_request_as_not_sent(recordings):
+    events = []
+    replay(recordings).fetch(ADDRESS, on_event=events.append)
+    sent, succeeded = events
+    assert sent["sent"] is False
+    assert sent["requests"] == [r.to_public() for r in ByteMeFetcher().describe_requests(ADDRESS)]
+    assert succeeded["response"] == "recorded response: 1 offers"

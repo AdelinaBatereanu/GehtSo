@@ -14,7 +14,7 @@ from enum import Enum
 
 from src.cache import OfferCache
 from src.models import Address, Offer
-from .base import PermanentProviderError, ProviderFetcher
+from .base import PermanentProviderError, ProviderFetcher, RequestSpec
 
 # Typical response times of the real APIs, scaled down (Servus Speed really took about two minutes).
 LATENCY_SECONDS = {
@@ -35,14 +35,16 @@ class Behavior(str, Enum):
 
 class ReplayFetcher(ProviderFetcher):
     retry_delay_seconds = 0.5
+    replayed = True  # the real provider's requests are shown, but not sent
 
-    def __init__(self, name: str, max_attempts: int, recordings: OfferCache,
+    def __init__(self, real: ProviderFetcher, recordings: OfferCache,
                  behavior: Behavior = Behavior.NORMAL, latency_seconds: float | None = None):
-        self.name = name
-        self.max_attempts = max_attempts  # same retry policy as the real provider
+        self.real = real
+        self.name = real.name
+        self.max_attempts = real.max_attempts  # same retry policy as the real provider
         self.recordings = recordings
         self.behavior = behavior
-        self.latency_seconds = LATENCY_SECONDS.get(name, 1.0) if latency_seconds is None else latency_seconds
+        self.latency_seconds = LATENCY_SECONDS.get(self.name, 1.0) if latency_seconds is None else latency_seconds
         self._attempt = 0
 
     def fetch_raw(self, address: Address) -> list[Offer]:
@@ -62,6 +64,12 @@ class ReplayFetcher(ProviderFetcher):
     def parse(self, raw: list[Offer]) -> list[Offer]:
         return raw
 
+    def describe_requests(self, address: Address) -> list[RequestSpec]:
+        return self.real.describe_requests(address)
+
+    def describe_response(self, raw: list[Offer]) -> str:
+        return f"recorded response: {len(raw)} offers"
+
 
 def parse_simulation(value: str, provider_names: list[str]) -> dict[str, Behavior]:
     """Parse "ByteMe:down,WebWunder:flaky" into behaviors. Unknown providers or behaviors are ignored."""
@@ -79,6 +87,6 @@ def build_replay_providers(real_providers: list[ProviderFetcher], recordings: Of
     """One replay fetcher per real provider, created per search so attempt counters aren't shared."""
     behaviors = behaviors or {}
     return [
-        ReplayFetcher(p.name, p.max_attempts, recordings, behaviors.get(p.name, Behavior.NORMAL))
+        ReplayFetcher(p, recordings, behaviors.get(p.name, Behavior.NORMAL))
         for p in real_providers
     ]
