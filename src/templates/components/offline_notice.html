@@ -1,0 +1,19 @@
+<!-- Shown when no provider returned offers for the address -->
+<section id="offline-notice" class="container my-4 text-center d-none">
+    <div class="py-4">
+        <div class="fs-4 mb-2">No offers found for this address</div>
+        <p class="text-secondary mx-auto" style="max-width: 40rem;">
+            The provider APIs from the original CHECK24 coding challenge are offline.
+            Offers are available for these addresses, recorded while the APIs were running:
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            {% for a in demo_addresses %}
+            <button type="button" class="btn btn-outline-dark demo-address"
+                    data-street="{{ a.street }}" data-house-number="{{ a.house_number }}"
+                    data-plz="{{ a.plz }}" data-city="{{ a.city }}">
+                {{ a.street }} {{ a.house_number }}, {{ a.plz }} {{ a.city }}
+            </button>
+            {% endfor %}
+        </div>
+    </div>
+</section>

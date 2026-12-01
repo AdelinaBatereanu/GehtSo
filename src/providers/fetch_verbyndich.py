@@ -1,11 +1,9 @@
 """VerbynDich: paginated API where the offer details are only available as German free text."""
 import re
 
-import requests
-
 from src import config
 from src.models import Address, Offer, promo_price
-from .base import ProviderFetcher
+from .base import ProviderFetcher, RequestSpec
 
 BASE_URL = "https://verbyndich.gendev7.check24.fun/check24/data"
 MAX_PAGES = 100  # safety net in case the API never reports the last page
@@ -46,24 +44,26 @@ def parse_description(desc: str) -> dict:
 class VerbynDichFetcher(ProviderFetcher):
     name = "VerbynDich"
 
-    def fetch_raw(self, address: Address) -> list[dict]:
+    def _request(self, address: Address, page: int) -> RequestSpec:
         body = ";".join([address.street, address.house_number, address.city, address.plz])
+        return RequestSpec("POST", BASE_URL, params={"apiKey": config.VERBYNDICH_API_KEY or "", "page": page},
+                           body=body, secret_keys=("apiKey",), allow_redirects=False,
+                           note="repeated with page=1, 2, … until the response says last=true")
+
+    def describe_requests(self, address: Address) -> list[RequestSpec]:
+        return [self._request(address, page=0)]
+
+    def fetch_raw(self, address: Address) -> list[dict]:
         pages = []
-        with requests.Session() as session:
-            for page in range(MAX_PAGES):
-                response = session.post(
-                    BASE_URL,
-                    params={"apiKey": config.VERBYNDICH_API_KEY, "page": page},
-                    data=body,
-                    allow_redirects=False,
-                    timeout=10,
-                )
-                response.raise_for_status()
-                data = response.json()
-                pages.append(data)
-                if data.get("last", True):
-                    break
+        for page in range(MAX_PAGES):
+            data = self._request(address, page).send(timeout=10).json()
+            pages.append(data)
+            if data.get("last", True):
+                break
         return pages
+
+    def describe_response(self, raw: list[dict]) -> str:
+        return f"{len(raw)} pages, one offer description each"
 
     def parse(self, raw: list[dict]) -> list[Offer]:
         offers = []

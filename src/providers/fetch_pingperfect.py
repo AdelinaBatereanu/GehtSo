@@ -4,11 +4,9 @@ import hmac
 import json
 import time
 
-import requests
-
 from src import config
 from src.models import Address, Installation, Offer
-from .base import ProviderFetcher
+from .base import ProviderFetcher, RequestSpec
 
 BASE_URL = "https://pingperfect.gendev7.check24.fun/internet/angebote/data"
 
@@ -22,7 +20,7 @@ def sign_payload(json_body: str, timestamp: int, secret: str) -> str:
 class PingPerfectFetcher(ProviderFetcher):
     name = "Ping Perfect"
 
-    def _request(self, address: Address, wants_fiber: bool) -> list[dict]:
+    def _request(self, address: Address, wants_fiber: bool) -> RequestSpec:
         payload = {
             "street": address.street,
             "plz": address.plz,
@@ -33,19 +31,28 @@ class PingPerfectFetcher(ProviderFetcher):
         json_body = json.dumps(payload, separators=(",", ":"))
         timestamp = int(time.time())
         headers = {
-            "X-Client-Id": config.PINGPERFECT_CLIENT_ID,
+            "X-Client-Id": config.PINGPERFECT_CLIENT_ID or "",
             "X-Timestamp": str(timestamp),
             "X-Signature": sign_payload(json_body, timestamp, config.PINGPERFECT_SIGNATURE_SECRET or ""),
             "Content-Type": "application/json",
         }
-        response = requests.post(BASE_URL, headers=headers, data=json_body, timeout=10)
-        response.raise_for_status()
-        return response.json()
+        return RequestSpec("POST", BASE_URL, headers=headers, body=json_body,
+                           secret_keys=("X-Client-Id", "X-Signature"),
+                           note="X-Signature = HMAC-SHA256(secret, \"<timestamp>:<body>\")")
 
-    def fetch_raw(self, address: Address) -> list[dict]:
+    def describe_requests(self, address: Address) -> list[RequestSpec]:
         # The API only returns fiber plans when asked for them, so both variants are requested.
         # The non-fiber response also contains the fiber plans; duplicates are removed in the cleanup step.
-        return self._request(address, wants_fiber=True) + self._request(address, wants_fiber=False)
+        return [self._request(address, wants_fiber=True), self._request(address, wants_fiber=False)]
+
+    def fetch_raw(self, address: Address) -> list[dict]:
+        products = []
+        for request in self.describe_requests(address):
+            products += request.send(timeout=10).json()
+        return products
+
+    def describe_response(self, raw: list[dict]) -> str:
+        return f"JSON, {len(raw)} products from 2 responses"
 
     def parse(self, raw: list[dict]) -> list[Offer]:
         offers = []

@@ -138,3 +138,51 @@ def test_webwunder_parse_applies_voucher_cap():
 def test_webwunder_envelope_escapes_address():
     envelope = build_envelope(Address("A<b>", "1", "10115", "Berlin"), True, "dsl")
     assert "A&lt;b&gt;" in envelope and "<gs:connectionEnum>DSL</gs:connectionEnum>" in envelope
+
+
+def test_byteme_request_and_response_summary():
+    [request] = ByteMeFetcher().describe_requests(Address("Hauptstrasse", "5A", "10115", "Berlin"))
+    public = request.to_public()
+    assert public["method"] == "GET"
+    assert "houseNumber=5A" in public["url"] and public["headers"] == {"X-Api-Key": "•••"}
+    assert ByteMeFetcher().describe_response(BYTEME_CSV) == "CSV with 3 rows"
+
+
+def test_pingperfect_requests_are_signed_and_masked():
+    requests = PingPerfectFetcher().describe_requests(Address("Hauptstrasse", "5A", "10115", "Berlin"))
+    assert [r.method for r in requests] == ["POST", "POST"]
+    assert ['"wantsFiber":true' in r.body for r in requests] == [True, False]
+    public = requests[0].to_public()
+    assert public["headers"]["X-Signature"] == "•••" and public["headers"]["X-Timestamp"].isdigit()
+
+
+def test_servusspeed_requests_use_basic_auth_and_describe_the_detail_step():
+    ids_request, details_request = ServusSpeedFetcher().describe_requests(Address("Hauptstrasse", "5A", "10115", "Berlin"))
+    assert ids_request.url.endswith("/available-products")
+    assert ids_request.headers["Authorization"].startswith("Basic ")
+    assert ids_request.to_public()["headers"]["Authorization"] == "•••"
+    assert details_request.url.endswith("/product-details/{productId}") and details_request.note
+    assert '"strasse": "Hauptstrasse"' in ids_request.body
+
+
+def test_verbyndich_request_masks_api_key_in_url():
+    [request] = VerbynDichFetcher().describe_requests(Address("Hauptstrasse", "5A", "10115", "Berlin"))
+    assert request.body == "Hauptstrasse;5A;Berlin;10115"
+    assert request.to_public()["url"].endswith("?apiKey=•••&page=0")
+    assert request.allow_redirects is False
+
+
+def test_webwunder_sends_one_soap_request_per_connection_type_and_installation():
+    requests = WebWunderFetcher().describe_requests(Address("Hauptstrasse", "5A", "10115", "Berlin"))
+    assert len(requests) == 6
+    assert sum("<gs:installation>true</gs:installation>" in r.body for r in requests) == 3
+    assert {r.body.split("<gs:connectionEnum>")[1][:5] for r in requests} == {"FIBER", "DSL</", "CABLE"}
+
+
+def test_address_is_encoded_exactly_once_in_requests():
+    address = Address("Unter den Linden", "77", "10117", "Berlin").sanitized()
+    [byteme] = ByteMeFetcher().describe_requests(address)
+    assert "street=Unter+den+Linden" in byteme.to_public()["url"]  # encoded once, by requests
+    ping = PingPerfectFetcher().describe_requests(address)[0]
+    assert '"street":"Unter den Linden"' in ping.body
+    assert "<gs:street>Unter den Linden</gs:street>" in WebWunderFetcher().describe_requests(address)[0].body

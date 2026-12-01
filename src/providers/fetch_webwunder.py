@@ -7,11 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import product
 from xml.sax.saxutils import escape
 
-import requests
-
 from src import config
 from src.models import Address, Installation, Offer, promo_price
-from .base import ProviderFetcher
+from .base import ProviderFetcher, RequestSpec
 
 BASE_URL = "https://webwunder.gendev7.check24.fun/endpunkte/soap/ws/getInternetOffers"
 NS = {
@@ -78,20 +76,27 @@ def parse_products(xml_text: str, installation: bool) -> list[Offer]:
 class WebWunderFetcher(ProviderFetcher):
     name = "WebWunder"
 
-    def _request(self, address: Address, installation: bool, connection_type: str) -> tuple[bool, str]:
-        response = requests.post(
-            BASE_URL,
-            data=build_envelope(address, installation, connection_type),
-            headers={"X-Api-Key": config.WEBWUNDER_API_KEY},
-            timeout=10,
-        )
-        response.raise_for_status()
-        return installation, response.text
+    def _request(self, address: Address, installation: bool, connection_type: str) -> RequestSpec:
+        return RequestSpec("POST", BASE_URL, body=build_envelope(address, installation, connection_type),
+                           headers={"X-Api-Key": config.WEBWUNDER_API_KEY or ""},
+                           secret_keys=("X-Api-Key",))
+
+    def describe_requests(self, address: Address) -> list[RequestSpec]:
+        return [self._request(address, installation, connection_type)
+                for installation, connection_type in product([True, False], CONNECTION_TYPES)]
 
     def fetch_raw(self, address: Address) -> list[tuple[bool, str]]:
         combinations = list(product([True, False], CONNECTION_TYPES))
+
+        def send(combination: tuple[bool, str]) -> tuple[bool, str]:
+            installation, connection_type = combination
+            return installation, self._request(address, installation, connection_type).send(timeout=10).text
+
         with ThreadPoolExecutor(max_workers=len(combinations)) as pool:
-            return list(pool.map(lambda c: self._request(address, *c), combinations))
+            return list(pool.map(send, combinations))
+
+    def describe_response(self, raw: list[tuple[bool, str]]) -> str:
+        return f"{len(raw)} SOAP responses"
 
     def parse(self, raw: list[tuple[bool, str]]) -> list[Offer]:
         return [offer for installation, xml_text in raw for offer in parse_products(xml_text, installation)]

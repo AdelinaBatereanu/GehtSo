@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="container my-5 dev-page">
+    <h2 class="mb-2">How it works</h2>
+    <p class="mb-1">Run a search and watch each provider respond.</p>
+    {% if mode == "replay" %}
+    <p class="text-secondary small mb-4">Replay mode: the original APIs are offline, so recorded responses are replayed with realistic delays.</p>
+    {% else %}
+    <p class="text-secondary small mb-4">Live mode: calls the real provider APIs.</p>
+    {% endif %}
+
+    <div class="row g-4">
+        <!-- How a search works -->
+        <div class="col-lg-4">
+            <div class="card p-3 h-100">
+                <h5 class="mb-3">Steps</h5>
+                <ol class="small ps-3 mb-0 dev-steps">
+                    <li>Check the address</li>
+                    <li>Ask all providers in parallel</li>
+                    <li>Fresh cache? Use it</li>
+                    <li>Otherwise call the provider, retry on failure</li>
+                    <li>Normalize and remove duplicates</li>
+                    <li>Cache the result; if the provider failed, use older cache</li>
+                    <li>Stream each step to the browser</li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="col-lg-8">
+            <div class="card p-3 h-100">
+                <h5 class="mb-3">Try it</h5>
+                <label for="dev-address" class="form-label small mb-1">Address</label>
+                <select id="dev-address" class="form-select mb-3">
+                    {% for a in demo_addresses %}
+                    <option data-street="{{ a.street }}" data-house-number="{{ a.house_number }}"
+                            data-plz="{{ a.plz }}" data-city="{{ a.city }}">
+                        {{ a.street }} {{ a.house_number }}, {{ a.plz }} {{ a.city }}
+                    </option>
+                    {% endfor %}
+                    <option data-street="Alexanderplatz" data-house-number="1" data-plz="10178" data-city="Berlin">
+                        Alexanderplatz 1, 10178 Berlin (no data)
+                    </option>
+                </select>
+
+                {% if mode == "replay" %}
+                <div class="small mb-1">Simulate problems</div>
+                <div class="dev-simulate-grid mb-1">
+                    {% for name in providers %}
+                    <label class="small" for="simulate-{{ loop.index }}">{{ name }}</label>
+                    <select id="simulate-{{ loop.index }}" class="form-select form-select-sm dev-simulate" data-provider="{{ name }}">
+                        <option value="normal">normal</option>
+                        <option value="flaky">flaky</option>
+                        <option value="down">down</option>
+                    </select>
+                    {% endfor %}
+                </div>
+                <div class="small text-secondary mb-3">
+                    flaky: first attempt fails · down: every attempt fails
+                </div>
+                {% endif %}
+
+                <div class="form-check mb-3 small">
+                    <input class="form-check-input" type="checkbox" id="dev-refresh">
+                    <label class="form-check-label" for="dev-refresh">
+                        Skip cache
+                    </label>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mt-auto">
+                    <button id="dev-run" type="button" class="btn btn-primary px-4">Run search</button>
+                    {% if mode == "replay" %}
+                    <button id="dev-clear-cache" type="button" class="btn btn-outline-dark">Clear cache</button>
+                    {% endif %}
+                    <span id="dev-message" class="small text-secondary align-self-center"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timeline -->
+        <div class="col-12">
+            <div class="card p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-baseline mb-2">
+                    <h5 class="mb-0">Providers</h5>
+                    <div class="small dev-legend">
+                        <span><i class="dev-swatch source-live"></i>provider</span>
+                        <span><i class="dev-swatch source-cache"></i>cache</span>
+                        <span><i class="dev-swatch source-stale_cache"></i>cache fallback</span>
+                        <span><i class="dev-swatch source-none"></i>failed</span>
+                    </div>
+                </div>
+                <div id="dev-timeline">
+                    <div class="small text-secondary">No search yet.</div>
+                </div>
+                <div id="dev-summary" class="small mt-2"></div>
+            </div>
+        </div>
+
+        <!-- Event log -->
+        <div class="col-12">
+            <div class="card p-3">
+                <h5 class="mb-2">Event stream <span class="small text-secondary fw-normal">/offers</span></h5>
+                <pre id="dev-log" class="dev-log mb-0"></pre>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/dev.js') }}"></script>
+{% endblock %}

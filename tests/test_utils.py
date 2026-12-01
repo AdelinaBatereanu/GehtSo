@@ -3,6 +3,11 @@ from src.utils import for_string, autocomplete, validation
 
 # --- Utility Functions ---
 # Make sure special characters are URL-safe for API requests
+def test_to_ascii():
+    assert for_string.to_ascii("Mönckebergstraße 1") == "Monckebergstrasse 1"
+    assert for_string.to_ascii("Café & Bar") == "Cafe & Bar"
+
+
 def test_make_api_safe():
     assert for_string.make_api_safe("München") == "Munchen"
     assert for_string.make_api_safe("Straße 1") == "Strasse+1"

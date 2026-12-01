@@ -58,9 +58,15 @@ def test_offer_round_trips_through_dict():
 
 # --- Address ---
 
-def test_sanitized_address_is_ascii_and_url_safe():
-    address = Address("Mönckebergstraße", "1", "20095", "Hamburg").sanitized()
-    assert address.street == "Monckebergstrasse"
+def test_sanitized_address_is_plain_ascii_not_url_encoded():
+    address = Address("Unter den Linden", "77", "10117", "Frankfurt am Main").sanitized()
+    assert (address.street, address.city) == ("Unter den Linden", "Frankfurt am Main")
+    assert Address("Mönckebergstraße", "1", "20095", "Hamburg").sanitized().street == "Monckebergstrasse"
+
+
+def test_cache_key_is_the_same_before_and_after_sanitizing():
+    raw = Address("Mönckebergstraße", "1", "20095", "Hamburg")
+    assert raw.cache_key() == raw.sanitized().cache_key()
 
 
 def test_cache_key_is_stable():
