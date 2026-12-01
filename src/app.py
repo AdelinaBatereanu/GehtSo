@@ -83,7 +83,7 @@ def autocomplete_api():
     if not q or field not in ("plz", "street"):
         return jsonify([]), 400
     if field == "plz":
-        return jsonify(autocomplete.fetch_plz_suggestions(q))
+        return jsonify(autocomplete.suggest_postcodes(q))
     city = request.args.get("city", "").strip()
     if not city:
         return jsonify([]), 400

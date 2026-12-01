@@ -14,20 +14,35 @@ def test_make_api_safe():
     assert for_string.make_api_safe("Café & Bar") == "Cafe+%26+Bar"
 
 # --- Address Suggestions ---
-# Test fetching postal code suggestions
-def test_fetch_plz_suggestions(monkeypatch):
-    # Mock requests.get to return a fake response
-    class MockResponse:
-        def raise_for_status(self): pass
-        def json(self):
-            return [
-                {"address": {"postcode": "10115", "city": "Berlin"}},
-                {"address": {"postcode": "10117", "city": "Berlin"}}
-            ]
-    monkeypatch.setattr("requests.get", lambda *a, **kw: MockResponse())
-    results = autocomplete.fetch_plz_suggestions("1011")
-    assert {"display": "10115 Berlin", "postcode": "10115", "city": "Berlin"} in results
+# Postcode suggestions come from the bundled dataset, no network needed
+def test_suggest_postcodes_by_prefix():
+    results = autocomplete.suggest_postcodes("1011")
     assert {"display": "10117 Berlin", "postcode": "10117", "city": "Berlin"} in results
+    assert all(r["postcode"].startswith("1011") for r in results)
+
+
+def test_suggest_postcodes_lists_every_town_of_a_postcode():
+    towns = {r["city"] for r in autocomplete.suggest_postcodes("01945")}
+    assert {"Ruhland", "Tettau", "Guteborn"} <= towns
+
+
+def test_suggest_postcodes_caps_the_number_of_results():
+    assert len(autocomplete.suggest_postcodes("8")) == autocomplete.MAX_SUGGESTIONS
+
+
+@pytest.mark.parametrize("query", ["", "abc", "123456", "99999"])
+def test_suggest_postcodes_without_matches(query):
+    assert autocomplete.suggest_postcodes(query) == []
+
+
+def test_postcode_index_prefix_search():
+    index = autocomplete.PostcodeIndex([
+        autocomplete.Place("80331", "München", 48.1, 11.6),
+        autocomplete.Place("10117", "Berlin", 52.5, 13.4),
+        autocomplete.Place("10115", "Berlin", 52.5, 13.4),
+    ])
+    assert [p.plz for p in index.starting_with("101")] == ["10115", "10117"]
+    assert index.starting_with("2") == []
 
 # Test fetching street suggestions
 def test_fetch_street_suggestions(monkeypatch):

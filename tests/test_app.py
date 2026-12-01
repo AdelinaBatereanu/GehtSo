@@ -19,7 +19,7 @@ def test_index(client):
 
 # Test the /autocomplete endpoint for plz suggestions
 def test_autocomplete_plz(client):
-    with patch("src.app.autocomplete.fetch_plz_suggestions") as mock_fetch:
+    with patch("src.app.autocomplete.suggest_postcodes") as mock_fetch:
         mock_fetch.return_value = [{"display": "10115 Berlin", "postcode": "10115", "city": "Berlin"}]
         response = client.get("/autocomplete?q=1011&field=plz")
         assert response.status_code == 200

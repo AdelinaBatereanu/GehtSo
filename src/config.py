@@ -34,7 +34,11 @@ if PROVIDER_MODE == "live":
 else:
     CACHE_TTL_SECONDS = int(float(os.getenv("REPLAY_CACHE_TIME", "600")))
 
-# --- Nominatim (address validation / autocomplete) ---
+# --- Autocomplete ---
+# German postcodes and towns (GeoNames, CC BY 4.0), rebuilt with scripts/build_plz_data.py.
+PLZ_DATA_FILE = PROJECT_ROOT / "src" / "data" / "plz_de.tsv"
+
+# --- Nominatim (address validation) ---
 NOMINATIM_URL = os.getenv("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
 NOMINATIM_HEADERS = json.loads(os.getenv("HEADERS") or '{"User-Agent": "GehtSo-demo"}')
 NOMINATIM_TIMEOUT_SECONDS = 5

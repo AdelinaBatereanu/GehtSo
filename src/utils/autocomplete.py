@@ -1,47 +1,64 @@
+import bisect
+import csv
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
 import requests
 
 from src import config
 
-def fetch_plz_suggestions(query):
-    """
-    Returns a list of German postal code suggestions based on the given query.
-    Uses Nominatim's search API to find postal codes and cities that match the prefix.
-    """
-    # Ensure the query is a valid postal code prefix
+MAX_SUGGESTIONS = 10
+
+
+@dataclass(frozen=True)
+class Place:
+    """A town with one of its postcodes and the centre point of that postcode area."""
+    plz: str
+    city: str
+    lat: float
+    lon: float
+
+
+class PostcodeIndex:
+    """German postcodes and their towns, searchable by postcode prefix. Works offline."""
+
+    def __init__(self, places):
+        self._places = sorted(places, key=lambda p: (p.plz, p.city))
+        self._keys = [p.plz for p in self._places]
+
+    @classmethod
+    def from_file(cls, path: Path) -> "PostcodeIndex":
+        with path.open(encoding="utf-8", newline="") as f:
+            rows = csv.DictReader(f, delimiter="\t")
+            return cls(Place(r["plz"], r["city"], float(r["lat"]), float(r["lon"])) for r in rows)
+
+    def starting_with(self, prefix: str, limit: int = MAX_SUGGESTIONS) -> list[Place]:
+        start = bisect.bisect_left(self._keys, prefix)
+        matches = []
+        for place in self._places[start:start + limit]:
+            if not place.plz.startswith(prefix):
+                break
+            matches.append(place)
+        return matches
+
+
+@cache
+def postcode_index() -> PostcodeIndex:
+    """Loaded on first use and kept for the lifetime of the process."""
+    return PostcodeIndex.from_file(config.PLZ_DATA_FILE)
+
+
+def suggest_postcodes(query: str) -> list[dict]:
+    """Postcode suggestions ("10117 Berlin") for a postcode prefix."""
     query = query.strip()
-    if not query.isdigit():
+    if not query.isdigit() or len(query) > 5:
         return []
+    return [
+        {"display": f"{p.plz} {p.city}", "postcode": p.plz, "city": p.city}
+        for p in postcode_index().starting_with(query)
+    ]
 
-    params = {
-        "postalcode": query,         # structured field for postcodes
-        "countrycodes": "de",        # hard filter to Germany
-        "format": "json",            # JSON output
-        "addressdetails": 1,         # include breakdown into components
-        "limit": 10                  # max results
-    }
-    resp = requests.get(config.NOMINATIM_URL, params=params, headers=config.NOMINATIM_HEADERS,
-                        timeout=config.NOMINATIM_TIMEOUT_SECONDS)
-    resp.raise_for_status()
-    results = resp.json()
-
-    seen = set()
-    suggestions = []
-    for result in results:
-        addr = result.get("address", {})
-        plz = addr.get("postcode")
-        city = addr.get("municipality") or addr.get("city") or addr.get("town") or addr.get("village")
-        if plz and city and plz.startswith(query):
-            key = f"{plz} {city}"
-            if key not in seen:
-                seen.add(key)
-                suggestions.append({
-                  "display": key,
-                  "postcode": plz,
-                  "city": city
-                })
-                if len(suggestions) >= 10:
-                    break
-    return suggestions
 
 def fetch_street_suggestions(query, city):
     """
