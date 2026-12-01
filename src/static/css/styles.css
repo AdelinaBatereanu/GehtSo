@@ -485,3 +485,36 @@ ul.suggestions li:hover {
 .offer-after {
     font-size: 0.93em;
 }
+
+/* phones: logo + name on top, speed and price in a row below */
+@media (max-width: 576px) {
+    .offer-main {
+        flex-wrap: wrap;
+    }
+    .offer-left {
+        width: 100%;
+    }
+    .offer-logo {
+        width: 64px;
+        height: 64px;
+    }
+    .offer-info {
+        height: auto;
+        margin-bottom: 0.25rem;
+    }
+    .offer-right {
+        width: 100%;
+        margin-top: 0.75rem;
+        padding-top: 0.6rem;
+        border-top: 1px solid #eee;
+        justify-content: space-between !important;
+        align-items: flex-end;
+    }
+    .offer-speed,
+    .offer-price-col {
+        width: auto;
+    }
+    #results-wrapper {
+        min-height: 0;
+    }
+}
