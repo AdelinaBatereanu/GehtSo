@@ -41,7 +41,7 @@ pip install -r requirements.txt
 
 4. **Set up environment variables:**
 
-*Note:* add `cache/` to .gitignore if you don't want your cache pushed to the git. In this project that line is commented out for demo purposes.
+*Note:* cached offers live in `cache/` at the project root. Add `cache/` to .gitignore if you don't want your cache pushed to the git. In this project that line is commented out for demo purposes.
 
 - Create a file named `.env` in the project root directory.
 - Add your API keys and credentials for all providers to this file
@@ -70,18 +70,19 @@ NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 HEADERS = {"User-Agent": "yourProjectTag (yourEmail@mail.com)"}
 ```
 
-5. **Run the app locally:**
+5. **Run the app locally** (from the project root):
 
 ```bash
-cd src
-flask run
+flask --app src.app run
 ```
 
 Or for production:
 
 ```bash
-gunicorn app:app --chdir src --bind 0.0.0.0:8000
+gunicorn src.app:app --bind 0.0.0.0:8000 --worker-class gthread --threads 8 --timeout 180
 ```
+
+Run the tests with `pip install -r requirements-dev.txt && pytest`.
 
 6. **Open in your browser:**
 
