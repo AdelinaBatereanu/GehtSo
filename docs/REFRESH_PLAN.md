@@ -74,6 +74,6 @@ To resume in a new chat: "Read docs/REFRESH_PLAN.md and continue with the next u
 - **Expired cache:** the service tries the live API first and only falls back to stale cache after the retries fail, which takes several seconds per provider while the APIs are dead. Locally, keep `CACHE_TIME` large. On HF, phase 3's replay mode should avoid the live path entirely.
 - **ByteMe bug fixed along the way:** pandas parsed `installationService` as a boolean, so comparing it with `'true'` was always False. The new parser reads it correctly. Old cache data still has the old values.
 - **Gunicorn:** streaming responses need `gthread` workers and a long `--timeout` (Servus Speed takes minutes live). Already set in the Procfile; reuse for the HF Dockerfile.
-- **Cache gaps:** "Römerberg 23, 60311 Frankfurt am Main" has no WebWunder file. The files with hash `c6664eb706becd5593a7ad34d13410bd` belong to an address none of the README addresses match.
+- **Cache gaps:** "Römerberg 23, 60311 Frankfurt am Main" has no WebWunder file. Cache entries for addresses outside the README list were removed; only the README demo addresses are cached.
 - Addresses are passed through `make_api_safe` (URL-encoded, e.g. `Unter+den+Linden`) before reaching the providers, so `requests` encodes them a second time. Behavior is kept as-is because cache keys depend on it and the APIs can't be tested anymore.
 - Demo addresses that are in the cache: see README ("Unter den Linden 77, 10117 Berlin", etc.).
