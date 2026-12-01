@@ -37,6 +37,10 @@ else:
 # --- Autocomplete ---
 # German postcodes and towns (GeoNames, CC BY 4.0), rebuilt with scripts/build_plz_data.py.
 PLZ_DATA_FILE = PROJECT_ROOT / "src" / "data" / "plz_de.tsv"
+# Street suggestions come from Photon (Komoot), which is meant for search-as-you-type.
+PHOTON_URL = os.getenv("PHOTON_URL", "https://photon.komoot.io/api/")
+PHOTON_HEADERS = {"User-Agent": "GehtSo-demo"}
+PHOTON_TIMEOUT_SECONDS = 3
 
 # --- Nominatim (address validation) ---
 NOMINATIM_URL = os.getenv("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")

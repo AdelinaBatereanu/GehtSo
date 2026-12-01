@@ -30,6 +30,15 @@ def test_autocomplete_invalid(client):
     response = client.get("/autocomplete?q=&field=plz")
     assert response.status_code == 400
 
+# Street suggestions need a postcode or a town to search in
+def test_autocomplete_street(client):
+    with patch("src.app.autocomplete.fetch_street_suggestions") as mock_fetch:
+        mock_fetch.return_value = [{"display": "Unter den Linden"}]
+        response = client.get("/autocomplete?q=Unter&field=street&plz=10117")
+        assert response.status_code == 200
+        mock_fetch.assert_called_once_with("Unter", "10117", "")
+    assert client.get("/autocomplete?q=Unter&field=street").status_code == 400
+
 # Test that /offers streams the search events as NDJSON, one JSON object per line
 def test_offers_streams_ndjson_events(client, monkeypatch):
     import json

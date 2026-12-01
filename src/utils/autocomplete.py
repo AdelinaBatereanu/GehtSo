@@ -1,5 +1,7 @@
 import bisect
 import csv
+import logging
+import math
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -7,6 +9,8 @@ from pathlib import Path
 import requests
 
 from src import config
+
+logger = logging.getLogger(__name__)
 
 MAX_SUGGESTIONS = 10
 
@@ -42,6 +46,14 @@ class PostcodeIndex:
             matches.append(place)
         return matches
 
+    def find(self, plz: str, city: str = "") -> Place | None:
+        """The place with this postcode, preferring the given town if the postcode has several."""
+        places = self.starting_with(plz, limit=len(self._places)) if len(plz) == 5 else []
+        for place in places:
+            if place.city.casefold() == city.casefold():
+                return place
+        return places[0] if places else None
+
 
 @cache
 def postcode_index() -> PostcodeIndex:
@@ -60,30 +72,49 @@ def suggest_postcodes(query: str) -> list[dict]:
     ]
 
 
-def fetch_street_suggestions(query, city):
+def fetch_street_suggestions(query: str, plz: str = "", city: str = "") -> list[dict]:
     """
-    Returns street-name autocomplete suggestions in the given German city.
-    Uses Nominatim's autocomplete mode for prefix searches.
+    Street names that start like `query` in the chosen postcode area or town, from Photon
+    (OpenStreetMap search built for search-as-you-type). Returns no suggestions if Photon is down.
     """
-    params = {
-        "street":         query,     # structured field for street name (no house number)
-        "city":           city,      # structured city field
-        "countrycodes":   "de",      # hard filter to Germany
-        "format":         "json",    # JSON output
-        "addressdetails": 1,         # include components
-        "limit":          10         # max results
-    }
-    resp = requests.get(config.NOMINATIM_URL, params=params, headers=config.NOMINATIM_HEADERS,
-                        timeout=config.NOMINATIM_TIMEOUT_SECONDS)
-    resp.raise_for_status()
-    results = resp.json()
+    query, plz, city = query.strip(), plz.strip(), city.strip()
+    if not query or not (plz or city):
+        return []
 
-    seen = set()
-    suggestions = []
-    for r in results:
-        addr = r.get("address", {})
-        street = addr.get("road")
-        if street and street not in seen:
-            seen.add(street)
-            suggestions.append({"display": street})
-    return suggestions
+    params = {"q": query, "layer": "street", "lang": "de", "limit": 20}
+    place = postcode_index().find(plz, city)
+    if place:
+        # Only search around the postcode area; Photon ranks nearby streets first.
+        params.update(lat=place.lat, lon=place.lon, bbox=_bbox_around(place))
+        city = city or place.city
+    else:
+        params["q"] = f"{query} {city}"
+
+    try:
+        resp = requests.get(config.PHOTON_URL, params=params, headers=config.PHOTON_HEADERS,
+                            timeout=config.PHOTON_TIMEOUT_SECONDS)
+        resp.raise_for_status()
+        features = resp.json().get("features", [])
+    except (requests.RequestException, ValueError) as exc:
+        logger.warning("Street suggestions unavailable, Photon request failed: %s", exc)
+        return []
+
+    in_postcode, in_city = [], []
+    for feature in features:
+        props = feature.get("properties", {})
+        name = props.get("name")
+        if not name or props.get("countrycode") != "DE":
+            continue
+        if plz and props.get("postcode") == plz:
+            in_postcode.append(name)
+        elif city and (props.get("city") or "").casefold() == city.casefold():
+            in_city.append(name)
+
+    names = list(dict.fromkeys(in_postcode + in_city))  # streets in the postcode first, no repeats
+    return [{"display": name} for name in names[:MAX_SUGGESTIONS]]
+
+
+def _bbox_around(place: Place, km: float = 15) -> str:
+    dlat = km / 111
+    dlon = km / (111 * math.cos(math.radians(place.lat)))
+    return f"{place.lon - dlon:.3f},{place.lat - dlat:.3f},{place.lon + dlon:.3f},{place.lat + dlat:.3f}"
