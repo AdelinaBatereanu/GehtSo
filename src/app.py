@@ -1,15 +1,14 @@
 import json
 import logging
-from uuid import uuid4
 
-from flask import Flask, Response, abort, jsonify, render_template, request, session, stream_with_context, url_for
+from flask import Flask, Response, jsonify, render_template, request, session, stream_with_context
 
 from src import config
 from src.cache import OfferCache
 from src.models import Address
 from src.offer_service import OfferService
 from src.providers.registry import PROVIDERS
-from src.utils import autocomplete, snapshot, validation
+from src.utils import autocomplete, validation
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -43,29 +42,6 @@ def get_offers():
 @app.route("/")
 def index():
     return render_template("index.html", last_search=session.get("last_search", {}))
-
-
-@app.route("/share", methods=["POST"])
-def create_share():
-    """Create a shareable link for offers."""
-    payload = request.get_json()
-    offers = payload.get("offers")
-    filters = payload.get("filters", {})
-    if not offers:
-        return jsonify({"error": "No offers provided"}), 400
-    snapshot_id = str(uuid4())
-    snapshot.save_snapshot(snapshot_id, {"offers": offers, "filters": filters})
-    share_url = url_for("view_share", snapshot_id=snapshot_id, _external=True)
-    return jsonify({"share_url": share_url}), 201
-
-
-@app.route("/share/<snapshot_id>")
-def view_share(snapshot_id):
-    snapshot_data = snapshot.load_snapshot(snapshot_id)
-    if not snapshot_data:
-        return abort(404, description="Page not found")
-    return render_template("index.html", offers=snapshot_data.get("offers", []),
-                           filters=snapshot_data.get("filters", {}), snapshot_id=snapshot_id, last_search={})
 
 
 @app.route("/autocomplete")

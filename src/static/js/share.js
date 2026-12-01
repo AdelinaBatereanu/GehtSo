@@ -1,62 +1,48 @@
 // --- Share functionality ---
-let lastShareUrl = null;
+// The page URL always contains the address, filters and sorting (see history.js),
+// so sharing just passes on the current URL. Opening it re-runs the search.
 
-export function setupShare({ getOffers, getFilters } = {}) {
+const MESSAGE = "Look what I found! Check out these internet offers!";
+
+function shareTarget(platform, url) {
+    const encodedUrl = encodeURIComponent(url);
+    const encodedMessage = encodeURIComponent(`${MESSAGE} ${url}`);
+    switch (platform) {
+        case 'whatsapp':
+            return `https://wa.me/?text=${encodedMessage}`;
+        case 'telegram':
+            return `https://t.me/share/url?url=${encodedUrl}&text=${encodeURIComponent(MESSAGE)}`;
+        case 'email':
+            return `mailto:?subject=${encodeURIComponent('Internet offers comparison')}&body=${encodedMessage}`;
+        default:
+            return null;
+    }
+}
+
+async function copyLink(btn, url) {
+    await navigator.clipboard.writeText(url);
+    const originalText = btn.textContent;
+    btn.textContent = "Copied!";
+    btn.classList.add('copied-feedback');
+    setTimeout(() => {
+        btn.textContent = originalText;
+        btn.classList.remove('copied-feedback');
+    }, 1200);
+}
+
+export function setupShare() {
     document.querySelectorAll('.share-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
-            // Only generate the share URL if we haven't already
-            if (!lastShareUrl) {
-                const offers = typeof getOffers === 'function' ? getOffers() : [];
-                const filters = typeof getFilters === 'function' ? getFilters() : {};
-                try {
-                    const resp = await fetch('/share', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ offers, filters })
-                    });
-                    const data = await resp.json();
-                    if (resp.ok) {
-                        lastShareUrl = data.share_url;
-                    } else {
-                        alert('Error creating share link: ' + data.error);
-                        return;
-                    }
-                } catch (err) {
-                    alert('Network error: ' + err);
-                    return;
-                }
-            }
-
-            // Now handle the platform-specific sharing
+            const url = window.location.href;
             const platform = btn.getAttribute('data-platform');
-            const url = encodeURIComponent(lastShareUrl);
-            const messageText = "Look what I found! Check out these internet offers!";
-            const message = encodeURIComponent(`${messageText} ${lastShareUrl}`);
-            let shareWindowUrl = '';
-            if (platform === 'whatsapp') {
-                shareWindowUrl = `https://wa.me/?text=${message}`;
-            } else if (platform === 'telegram') {
-                shareWindowUrl = `https://t.me/share/url?url=${encodeURIComponent(lastShareUrl)}&text=${messageText}`;
-            } else if (platform === 'email') {
-                shareWindowUrl = `mailto:?subject=Internet%20offers%20comparison&body=${message}`;
-            } else if (platform === 'copy') {
-                await navigator.clipboard.writeText(lastShareUrl);
-                const originalText = btn.textContent;
-                btn.textContent = "Copied!";
-                btn.classList.add('copied-feedback');
-                setTimeout(() => {
-                    btn.textContent = originalText;
-                    btn.classList.remove('copied-feedback');
-                }, 1200);
+            if (platform === 'copy') {
+                await copyLink(btn, url);
                 return;
             }
-            if (shareWindowUrl) {
-                window.open(shareWindowUrl, '_blank', 'noopener,noreferrer');
+            const target = shareTarget(platform, url);
+            if (target) {
+                window.open(target, '_blank', 'noopener,noreferrer');
             }
         });
     });
-}
-
-export function resetShareUrl() {
-    lastShareUrl = null;
 }

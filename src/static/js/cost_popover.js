@@ -5,6 +5,10 @@ export function getCostPopoverContent(offer) {
             ? `€${Number(val).toFixed(2)}`
             : '€0.00';
 
+    // The popover is rendered as HTML, so only numbers from the offer are interpolated
+    const percent = Number(offer.voucher_percent);
+    const promoMonths = Number(offer.promo_duration_months) || 24;
+
     // check if offer has any discounts
     const hasPercent = offer.voucher_percent !== undefined && offer.voucher_percent !== null;
     const hasFixed = offer.voucher_fixed_eur !== undefined && offer.voucher_fixed_eur !== null;
@@ -15,8 +19,8 @@ export function getCostPopoverContent(offer) {
     if (hasPercent && hasFixed) {
         discountRows = `
             <div class="d-flex justify-content-between">
-                <span>Voucher (over ${offer.promo_duration_months || '24'} months)</span>
-                <span>${offer.voucher_percent}%</span> 
+                <span>Voucher (over ${promoMonths} months)</span>
+                <span>${percent}%</span> 
             </div>
             <div class="d-flex justify-content-between">
                 <span>Max. discount</span>
@@ -27,8 +31,8 @@ export function getCostPopoverContent(offer) {
     } else if (hasPercent) {
         discountRows = `
             <div class="d-flex justify-content-between">
-                <span>Voucher (over ${offer.promo_duration_months || '24'} months)</span>
-                <span>${offer.voucher_percent}%</span> 
+                <span>Voucher (over ${promoMonths} months)</span>
+                <span>${percent}%</span> 
             </div>
         `;
     } else if (hasFixed) {

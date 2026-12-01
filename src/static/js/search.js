@@ -1,6 +1,5 @@
 import { showLoading, showSlogan, showMainContent } from "./ui.js";
 import { state, updateResults, applyFiltersAndUpdateResults } from "./main.js";
-import { resetShareUrl } from "./share.js";
 
 // --- Main search trigger ---
 export async function triggerSearch() {
@@ -67,9 +66,7 @@ export async function triggerSearch() {
         // Clear previous results
         state.allOffers = [];
         // Update summary and results
-        updateResults([]); 
-        // Generate share URL (each time the search is triggered)
-        resetShareUrl();
+        updateResults([]);
         showSlogan(); // Show slogan if there was an error
         return;
     }

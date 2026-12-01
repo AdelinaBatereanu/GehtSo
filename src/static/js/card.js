@@ -66,7 +66,7 @@ const col = document.createElement('div');
             const ageWarning = document.createElement('div');
             ageWarning.className = 'small mb-1';
             ageWarning.style.fontSize = '0.92em';
-            ageWarning.innerHTML = '&#9888; only for people under ' + offer.max_age;
+            ageWarning.textContent = `\u26A0 only for people under ${offer.max_age}`;
             infoContainer.appendChild(ageWarning);
         }
         // TV info
@@ -74,7 +74,7 @@ const col = document.createElement('div');
             const tvInfo = document.createElement('div');
             tvInfo.className = 'small mb-1';
             tvInfo.style.fontSize = '0.92em';
-            tvInfo.innerHTML = '&#10003; incl. TV';
+            tvInfo.textContent = '\u2713 incl. TV';
             infoContainer.appendChild(tvInfo);
         }
         nameContainer.appendChild(infoContainer);
@@ -116,16 +116,23 @@ const col = document.createElement('div');
                 if (connectionType && connectionType.toLowerCase() === 'dsl') {
                     connectionType = 'DSL';
                 }
-                // display additional details
-                detailsDiv.innerHTML = `
-                    <strong>Provider:</strong> ${offer.provider}<br>
-                    <strong>Product:</strong> ${offer.name}<br>
-                    <strong>Connection:</strong> ${connectionType}<br>
-                    <strong>Min. contract duration:</strong> ${offer.duration_months} months<br>
-                    <strong>Data limit:</strong> ${offer.limit_from_gb ? offer.limit_from_gb + ' GB' : 'Unlimited'}<br>
-                    <strong>Installation included:</strong> ${offer.installation_included ? 'Yes' : 'No'}<br>
-                    <strong>TV:</strong> ${offer.tv ? offer.tv : 'Not included'}<br>
-                `;
+                // display additional details (built with textContent so offer data is never parsed as HTML)
+                const details = [
+                    ['Provider', offer.provider],
+                    ['Product', offer.name],
+                    ['Connection', connectionType],
+                    ['Min. contract duration', `${offer.duration_months} months`],
+                    ['Data limit', offer.limit_from_gb ? `${offer.limit_from_gb} GB` : 'Unlimited'],
+                    ['Installation', { included: 'Included', optional: 'Optional', not_included: 'Not included' }[offer.installation] ?? (offer.installation_included ? 'Included' : 'Not included')],
+                    ['TV', offer.tv ? offer.tv : 'Not included'],
+                ];
+                details.forEach(([label, value]) => {
+                    const line = document.createElement('div');
+                    const strong = document.createElement('strong');
+                    strong.textContent = `${label}: `;
+                    line.append(strong, String(value));
+                    detailsDiv.appendChild(line);
+                });
                 nameContainer.appendChild(detailsDiv);
                 moreInfoLink.textContent = 'Less info';
                 // Adjust card height to how it was before
