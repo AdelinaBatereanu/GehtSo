@@ -1,113 +1,111 @@
 import { showLoading, showSlogan, showMainContent, showOfflineNotice } from "./ui.js";
 import { state, updateResults, applyFiltersAndUpdateResults } from "./main.js";
 
+let controller = null; // AbortController of the running search
+
 // --- Main search trigger ---
 export async function triggerSearch() {
-    state.currentPage = 1; // Reset to first page on new search
-    state.allOffers = [];
-    showLoading(); // Show loading state
-
-    // Show loading spinner
-    document.getElementById('loading-spinner').classList.remove('d-none');
-
-    console.log('Search triggered');
-    // Get address fields
     const streetInput = document.getElementById('street');
     const houseNumberInput = document.getElementById('house_number');
     const plzInput = document.getElementById('plz');
     const cityInput = document.getElementById('city');
-    const errorDiv = document.getElementById('address-error');
     const ageInput = document.getElementById('age_input');
 
-    // Validate address
-    validateAddress(streetInput, houseNumberInput, plzInput, cityInput, errorDiv);
+    // Check the input before anything else; nothing is sent if it is incomplete
+    const inputError = validateInput(streetInput, houseNumberInput, plzInput, cityInput, ageInput);
+    if (inputError) {
+        showError(inputError.message);
+        inputError.field.focus();
+        return;
+    }
+    hideError();
 
-    if (ageInput && ageInput.value.trim() !== "") {
-        const ageValue = Number(ageInput.value.trim());
-        if (isNaN(ageValue) || ageValue <= 0) {
-            errorDiv.textContent = "Please enter a valid age";
-            errorDiv.classList.remove('d-none');
-            document.getElementById('loading-spinner').classList.add('d-none');
-            ageInput.focus();
-            document.getElementById('loading-spinner').classList.add('d-none');
-            showSlogan(); // Show slogan if age is invalid
+    // A new search replaces one that is still streaming
+    controller?.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+
+    state.currentPage = 1;
+    state.allOffers = [];
+    showLoading();
+    setSpinner(true);
+
+    const params = new URLSearchParams({
+        street: streetInput.value.trim(),
+        house_number: houseNumberInput.value.trim(),
+        plz: plzInput.value.trim(),
+        city: cityInput.value.trim(),
+    });
+
+    try {
+        const response = await fetch(`/offers?${params}`, { signal });
+        if (!response.ok) {
+            showError(await errorMessage(response));
+            state.allOffers = [];
+            updateResults([]);
+            showSlogan();
             return;
         }
+
+        showMainContent();
+        const summary = await handleStreamingResponse(response, state.allOffers);
+
+        // No provider had offers and at least one failed: explain and offer the demo addresses
+        if (summary && summary.total_offers === 0 && summary.failed_providers.length > 0) {
+            showOfflineNotice();
+            return;
+        }
+        applyFiltersAndUpdateResults();
+    } catch (err) {
+        if (err.name === 'AbortError') return; // replaced by a newer search
+        showError("Could not reach the server. Please try again.");
+        showSlogan();
+    } finally {
+        if (controller?.signal === signal) setSpinner(false);
     }
-
-    // Build query params for API
-    const params = new URLSearchParams();
-    params.set('street', streetInput.value.trim());
-    params.set('house_number', houseNumberInput.value.trim());
-    params.set('plz', plzInput.value.trim());
-    params.set('city', cityInput.value.trim());
-
-    // Fetch offers from backend
-    const apiUrl = `/offers?${params.toString()}`;
-    const response = await fetch(apiUrl);
-
-    // Check for errors
-    if (!response.ok) {
-        const errorDiv = document.getElementById('address-error');
-        let errorMsg = "An error occurred. Please try again.";
-        try {
-            const errorData = await response.json();
-            if (errorData && errorData.error) {
-                if (errorData.error === "Invalid address.") {
-                    errorMsg = "The address could not be found. Please check your input.";
-                } else {
-                    errorMsg = errorData.error;
-                }
-            }
-        } catch (e) {}
-        errorDiv.textContent = errorMsg;
-        errorDiv.classList.remove('d-none');
-        document.getElementById('loading-spinner').classList.add('d-none');
-        // Clear previous results
-        state.allOffers = [];
-        // Update summary and results
-        updateResults([]);
-        showSlogan(); // Show slogan if there was an error
-        return;
-    }
-
-    // Show main content (only if response is ok)
-    document.getElementById('loading-placeholder').classList.add('d-none');
-    showMainContent();
-
-    // Handle streaming response
-    const summary = await handleStreamingResponse(response, state.allOffers);
-
-    document.getElementById('loading-spinner').classList.add('d-none');
-    // No provider had offers and at least one failed: explain and offer the demo addresses
-    if (summary && summary.total_offers === 0 && summary.failed_providers.length > 0) {
-        showOfflineNotice();
-        return;
-    }
-    // Always show sorted offers and update summary
-    applyFiltersAndUpdateResults();
 }
 
 // --- Helper functions ---
 
-// Validate address
-function validateAddress(street, houseNumber, plz, city, errorDiv) {
-    if (
-        !street.value.trim() ||
-        !houseNumber.value.trim() ||
-        !plz.value.trim() ||
-        !city.value.trim()
-    ) {
-        // Show error above PLZ
-        errorDiv.textContent = "Please fill in all address fields.";
-        errorDiv.classList.remove('d-none');
-        document.getElementById('loading-spinner').classList.add('d-none');
-        showSlogan(); // Show slogan if address is invalid
-        return;
-    } else {
-        // Hide error if present
-        errorDiv.classList.add('d-none');
+function validateInput(street, houseNumber, plz, city, age) {
+    const empty = [plz, city, street, houseNumber].find(field => !field.value.trim());
+    if (empty) {
+        return { message: "Please fill in all address fields.", field: empty };
     }
+    if (age && age.value.trim() !== "") {
+        const value = Number(age.value.trim());
+        if (isNaN(value) || value <= 0) {
+            return { message: "Please enter a valid age", field: age };
+        }
+    }
+    return null;
+}
+
+async function errorMessage(response) {
+    try {
+        const data = await response.json();
+        if (data?.error === "Invalid address.") {
+            return "The address could not be found. Please check your input.";
+        }
+        if (data?.error) return data.error;
+    } catch (e) {
+        // not JSON
+    }
+    return "An error occurred. Please try again.";
+}
+
+function showError(message) {
+    const errorDiv = document.getElementById('address-error');
+    errorDiv.textContent = message;
+    errorDiv.classList.remove('d-none');
+}
+
+function hideError() {
+    document.getElementById('address-error').classList.add('d-none');
+}
+
+function setSpinner(visible) {
+    document.getElementById('loading-spinner').classList.toggle('d-none', !visible);
 }
 
 // Handle streaming response: NDJSON events, one JSON object per line.
