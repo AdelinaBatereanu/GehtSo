@@ -375,3 +375,39 @@ ul.suggestions li:hover {
         grid-template-columns: max-content 1fr;
     }
 }
+.dev-requests {
+    grid-column: 1 / -1;
+}
+.dev-requests summary {
+    cursor: pointer;
+    color: #6c757d;
+}
+.dev-requests summary:hover {
+    color: #ef8354;
+}
+.dev-attempts {
+    margin: 0.4rem 0 0.6rem;
+}
+.dev-request {
+    margin-bottom: 0.6rem;
+}
+.dev-request-line {
+    font-family: SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+    word-break: break-all;
+}
+.dev-request pre {
+    background: #f6f6f6;
+    padding: 0.5rem 0.75rem;
+    margin: 0.25rem 0 0;
+    font-size: 0.78rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 16rem;
+    overflow: auto;
+}
+.dev-request-note {
+    color: #6c757d;
+    font-style: italic;
+    margin-top: 0.2rem;
+}

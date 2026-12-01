@@ -101,6 +101,21 @@ function handleEvent(event) {
             buildTimeline(event.providers);
             startAnimation();
             break;
+        case 'request_sent': {
+            const [first, ...more] = event.requests;
+            const target = first ? `${first.method} ${first.url}${more.length ? ` (+${more.length} more)` : ''}` : '';
+            log(now, `request_sent    ${event.provider} #${event.attempt}  ${target}${event.sent ? '' : '  [not sent: replay]'}`);
+            addAttempt(event);
+            break;
+        }
+        case 'attempt_failed':
+            log(now, `attempt_failed  ${event.provider} #${event.attempt}  ${event.error}${retryText(event)}`);
+            finishAttempt(event, `failed after ${event.duration_ms} ms: ${event.error}${retryText(event)}`, true);
+            break;
+        case 'attempt_succeeded':
+            log(now, `attempt_ok      ${event.provider} #${event.attempt}  ${event.response}`);
+            finishAttempt(event, `ok after ${event.duration_ms} ms: ${event.response}`, false);
+            break;
         case 'provider_result':
             log(now, `provider_result ${JSON.stringify(withoutType(event))}`);
             finishRow(event);
@@ -143,9 +158,17 @@ function buildTimeline(providers) {
         const bar = el('div', 'dev-bar running');
         track.appendChild(bar);
         const status = el('div', 'dev-row-status small text-secondary', 'waiting for response…');
-        row.append(label, track, status);
+
+        // Collapsible details: every attempt and the requests that were sent
+        const details = el('details', 'dev-requests small');
+        const summary = el('summary', '', 'Requests');
+        const attempts = el('div', 'dev-attempts');
+        const requests = el('div', 'dev-request-list');
+        details.append(summary, attempts, requests);
+
+        row.append(label, track, status, details);
         timeline.appendChild(row);
-        rows[name] = { bar, status, doneMs: null };
+        rows[name] = { bar, status, doneMs: null, summary, attempts, requests, attemptLines: {} };
     });
 }
 
@@ -163,12 +186,60 @@ function finishRow(result) {
     }
     if (result.cache_age_seconds !== null) parts.push(`${formatAge(result.cache_age_seconds)} old`);
 
+    if (result.source === 'cache') {
+        row.summary.textContent = 'No request (cache)';
+    }
     row.status.replaceChildren(el('span', '', parts.join(' · ')));
     row.status.className = 'dev-row-status small';
     if (result.error) {
         row.status.appendChild(el('div', 'dev-error', result.error));
     }
     render();
+}
+
+// --- Requests per provider ---
+
+function retryText(event) {
+    return event.retry_in_ms !== null ? ` · retry in ${event.retry_in_ms} ms` : '';
+}
+
+function addAttempt(event) {
+    const row = rows[event.provider];
+    if (!row) return;
+    row.summary.textContent = `Requests · ${event.attempt} attempt${event.attempt > 1 ? 's' : ''}` +
+        (event.sent ? '' : ' · not sent (replay)');
+    const line = el('div', 'dev-attempt', `#${event.attempt} sent at ${event.elapsed_ms} ms`);
+    row.attempts.appendChild(line);
+    row.attemptLines[event.attempt] = line;
+    // The requests are the same for every attempt; show them once
+    if (event.attempt === 1) {
+        event.requests.forEach(request => row.requests.appendChild(renderRequest(request)));
+    }
+}
+
+function finishAttempt(event, text, failed) {
+    const line = rows[event.provider]?.attemptLines[event.attempt];
+    if (!line) return;
+    line.textContent += ` · ${text}`;
+    if (failed) line.classList.add('dev-error');
+}
+
+function renderRequest(request) {
+    const block = el('div', 'dev-request');
+    block.appendChild(el('div', 'dev-request-line', `${request.method} ${request.url}`));
+    const headers = Object.entries(request.headers).map(([k, v]) => `${k}: ${v}`).join('\n');
+    if (headers) block.appendChild(el('pre', 'dev-request-headers', headers));
+    if (request.body) block.appendChild(el('pre', 'dev-request-body', prettyBody(request.body)));
+    if (request.note) block.appendChild(el('div', 'dev-request-note', request.note));
+    return block;
+}
+
+function prettyBody(body) {
+    try {
+        return JSON.stringify(JSON.parse(body), null, 2);
+    } catch {
+        return body.trim();
+    }
 }
 
 function formatAge(seconds) {
