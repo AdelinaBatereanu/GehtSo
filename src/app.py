@@ -62,7 +62,7 @@ def index():
 
 @app.route("/dev")
 def dev():
-    """Behind the scenes: run a search and watch what happens per provider."""
+    """"How it works": run a search and watch what happens per provider."""
     return render_template("dev.html", mode=config.PROVIDER_MODE, demo_addresses=config.DEMO_ADDRESSES,
                            providers=[p.name for p in PROVIDERS], cache_ttl_seconds=config.CACHE_TTL_SECONDS)
 

@@ -2,37 +2,27 @@
 
 {% block content %}
 <section class="container my-5 dev-page">
-    <h2 class="mb-3">Behind the scenes</h2>
-    <p class="mb-2">
-        Every search asks five providers at the same time and streams their offers to the page as soon as each
-        provider answers. Run a search here to see what happens per provider: whether the offers came from the
-        provider or from the cache, how long it took, retries, failures and how many duplicates were cleaned up.
-    </p>
+    <h2 class="mb-2">How it works</h2>
+    <p class="mb-1">Run a search and watch each provider respond.</p>
     {% if mode == "replay" %}
-    <p class="text-secondary small mb-4">
-        <strong>Replay mode.</strong> The provider APIs from the CHECK24 coding challenge went offline in July 2025.
-        Simulated providers replay responses recorded while they were running, with realistic (scaled down)
-        response times. They go through the same retry, cache and cleanup logic as the real integrations.
-        Cached results expire after {{ (cache_ttl_seconds / 60) | round | int }} minutes.
-    </p>
+    <p class="text-secondary small mb-4">Replay mode: the original APIs are offline, so recorded responses are replayed with realistic delays.</p>
     {% else %}
-    <p class="text-secondary small mb-4"><strong>Live mode.</strong> Searches call the real provider APIs.</p>
+    <p class="text-secondary small mb-4">Live mode: calls the real provider APIs.</p>
     {% endif %}
 
     <div class="row g-4">
         <!-- How a search works -->
         <div class="col-lg-4">
             <div class="card p-3 h-100">
-                <h5 class="mb-3">How a search works</h5>
+                <h5 class="mb-3">Steps</h5>
                 <ol class="small ps-3 mb-0 dev-steps">
-                    <li>The address is checked against OpenStreetMap (Nominatim).</li>
-                    <li>All providers are queried in parallel.</li>
-                    <li>If the cache has fresh offers for a provider and address, they are used directly.</li>
-                    <li>Otherwise the provider is called. Failed attempts are retried.</li>
-                    <li>Offers are normalized to one format and cleaned up: exact duplicates are removed, and plans
-                        listed with and without installation become one offer with optional installation.</li>
-                    <li>The result is cached. If the provider failed, older cached offers are used instead.</li>
-                    <li>Each step is sent to the browser as a line of JSON (NDJSON) the moment it happens.</li>
+                    <li>Check the address</li>
+                    <li>Ask all providers in parallel</li>
+                    <li>Fresh cache? Use it</li>
+                    <li>Otherwise call the provider, retry on failure</li>
+                    <li>Normalize and remove duplicates</li>
+                    <li>Cache the result; if the provider failed, use older cache</li>
+                    <li>Stream each step to the browser</li>
                 </ol>
             </div>
         </div>
@@ -40,7 +30,7 @@
         <!-- Controls -->
         <div class="col-lg-8">
             <div class="card p-3 h-100">
-                <h5 class="mb-3">Run a search</h5>
+                <h5 class="mb-3">Try it</h5>
                 <label for="dev-address" class="form-label small mb-1">Address</label>
                 <select id="dev-address" class="form-select mb-3">
                     {% for a in demo_addresses %}
@@ -50,12 +40,12 @@
                     </option>
                     {% endfor %}
                     <option data-street="Alexanderplatz" data-house-number="1" data-plz="10178" data-city="Berlin">
-                        Alexanderplatz 1, 10178 Berlin (no recorded offers)
+                        Alexanderplatz 1, 10178 Berlin (no data)
                     </option>
                 </select>
 
                 {% if mode == "replay" %}
-                <div class="small mb-1">Simulate provider problems</div>
+                <div class="small mb-1">Simulate problems</div>
                 <div class="dev-simulate-grid mb-1">
                     {% for name in providers %}
                     <label class="small" for="simulate-{{ loop.index }}">{{ name }}</label>
@@ -67,14 +57,14 @@
                     {% endfor %}
                 </div>
                 <div class="small text-secondary mb-3">
-                    Flaky: the first attempt fails and the retry succeeds. Down: every attempt fails.
+                    flaky: first attempt fails · down: every attempt fails
                 </div>
                 {% endif %}
 
                 <div class="form-check mb-3 small">
                     <input class="form-check-input" type="checkbox" id="dev-refresh">
                     <label class="form-check-label" for="dev-refresh">
-                        Skip fresh cache (ask the providers again, use the cache only if they fail)
+                        Skip cache
                     </label>
                 </div>
 
@@ -94,14 +84,14 @@
                 <div class="d-flex flex-wrap justify-content-between align-items-baseline mb-2">
                     <h5 class="mb-0">Providers</h5>
                     <div class="small dev-legend">
-                        <span><i class="dev-swatch source-live"></i>from provider</span>
-                        <span><i class="dev-swatch source-cache"></i>from cache</span>
-                        <span><i class="dev-swatch source-stale_cache"></i>cache after failure</span>
+                        <span><i class="dev-swatch source-live"></i>provider</span>
+                        <span><i class="dev-swatch source-cache"></i>cache</span>
+                        <span><i class="dev-swatch source-stale_cache"></i>cache fallback</span>
                         <span><i class="dev-swatch source-none"></i>failed</span>
                     </div>
                 </div>
                 <div id="dev-timeline">
-                    <div class="small text-secondary">Run a search to see the timeline.</div>
+                    <div class="small text-secondary">No search yet.</div>
                 </div>
                 <div id="dev-summary" class="small mt-2"></div>
             </div>
@@ -110,8 +100,7 @@
         <!-- Event log -->
         <div class="col-12">
             <div class="card p-3">
-                <h5 class="mb-2">Event stream</h5>
-                <p class="small text-secondary mb-2">The raw events from <code>/offers</code>, with the time the browser received each one.</p>
+                <h5 class="mb-2">Event stream <span class="small text-secondary fw-normal">/offers</span></h5>
                 <pre id="dev-log" class="dev-log mb-0"></pre>
             </div>
         </div>

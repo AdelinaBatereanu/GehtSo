@@ -1,9 +1,9 @@
 // Developer view: runs a search against /offers and visualizes the event stream.
 
 const SOURCE_LABELS = {
-    live: 'from provider',
-    cache: 'from cache',
-    stale_cache: 'cache after failure',
+    live: 'provider',
+    cache: 'cache',
+    stale_cache: 'cache fallback',
     none: 'failed',
 };
 const MIN_SCALE_MS = 5000; // the timeline is at least 5 s wide and grows with slower searches
@@ -159,9 +159,9 @@ function finishRow(result) {
     if (result.attempts) parts.push(`${result.attempts} attempt${result.attempts > 1 ? 's' : ''}`);
     if (result.count || result.raw_count) {
         const cleaned = result.raw_count - result.count;
-        parts.push(`${result.count} offers` + (cleaned ? ` (${cleaned} removed in cleanup)` : ''));
+        parts.push(`${result.count} offers` + (cleaned ? ` (${cleaned} duplicates removed)` : ''));
     }
-    if (result.cache_age_seconds !== null) parts.push(`cache age ${formatAge(result.cache_age_seconds)}`);
+    if (result.cache_age_seconds !== null) parts.push(`${formatAge(result.cache_age_seconds)} old`);
 
     row.status.replaceChildren(el('span', '', parts.join(' · ')));
     row.status.className = 'dev-row-status small';
@@ -202,7 +202,7 @@ function stopAnimation() {
 
 function showSummary(done) {
     const failed = done.failed_providers.length
-        ? ` · problems with ${done.failed_providers.join(', ')}`
+        ? ` · failed: ${done.failed_providers.join(', ')}`
         : '';
     $('dev-summary').textContent = `${done.total_offers} offers in ${done.elapsed_ms} ms${failed}`;
     setMessage('');
