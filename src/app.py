@@ -60,6 +60,21 @@ def index():
                            demo_addresses=config.DEMO_ADDRESSES)
 
 
+@app.route("/dev")
+def dev():
+    """Behind the scenes: run a search and watch what happens per provider."""
+    return render_template("dev.html", mode=config.PROVIDER_MODE, demo_addresses=config.DEMO_ADDRESSES,
+                           providers=[p.name for p in PROVIDERS], cache_ttl_seconds=config.CACHE_TTL_SECONDS)
+
+
+@app.route("/dev/cache/clear", methods=["POST"])
+def dev_clear_cache():
+    """Empty the runtime cache. Only in replay mode, where it is a temporary copy, never the recordings."""
+    if config.PROVIDER_MODE != "replay":
+        return jsonify({"error": "Only available in replay mode."}), 403
+    return jsonify({"removed": offer_service.cache.clear()})
+
+
 @app.route("/autocomplete")
 def autocomplete_api():
     """Autocomplete postal codes and street names."""

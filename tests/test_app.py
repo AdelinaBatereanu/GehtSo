@@ -61,3 +61,27 @@ def test_index_lists_demo_addresses(client):
     response = client.get("/")
     assert b"Unter den Linden 77, 10117 Berlin" in response.data
     assert b'id="offline-notice"' in response.data
+
+
+# The developer view renders and lists every provider
+def test_dev_page(client):
+    response = client.get("/dev")
+    assert response.status_code == 200
+    for name in (b"ByteMe", b"Ping Perfect", b"Servus Speed", b"VerbynDich", b"WebWunder"):
+        assert name in response.data
+
+
+# Clearing the cache only touches the runtime cache, and only in replay mode
+def test_dev_clear_cache(client, monkeypatch, tmp_path):
+    from src.cache import OfferCache
+    from src.models import Address, Offer
+
+    cache = OfferCache(tmp_path, ttl_seconds=60)
+    cache.put("Fake", Address("A", "1", "10115", "Berlin"),
+              [Offer(provider="Fake", name="P", speed_mbps=1, cost_eur=1.0, duration_months=1, connection_type="dsl")])
+    monkeypatch.setattr("src.app.offer_service.cache", cache)
+    monkeypatch.setattr("src.app.config.PROVIDER_MODE", "replay")
+    assert client.post("/dev/cache/clear").get_json() == {"removed": 1}
+
+    monkeypatch.setattr("src.app.config.PROVIDER_MODE", "live")
+    assert client.post("/dev/cache/clear").status_code == 403
