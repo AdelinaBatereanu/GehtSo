@@ -1,14 +1,16 @@
+import logging
+
 import requests
-import os
-import json
 
-NOMINATIM_URL = os.getenv("NOMINATIM_URL")
-HEADERS = json.loads(os.getenv("HEADERS"))
+from src import config
 
-# --- Address Validation ---
-def validate_address(street, house_number, plz, city):
+logger = logging.getLogger(__name__)
+
+
+def validate_address(street, house_number, plz, city) -> bool:
     """
-    Returns True if the address exists according to Nominatim, else False.
+    Returns True if Nominatim knows the address. If Nominatim itself is unreachable the address
+    is accepted, so an outage of the geocoder doesn't block searches.
     """
     params = {
         "street": f"{house_number} {street}",
@@ -16,9 +18,13 @@ def validate_address(street, house_number, plz, city):
         "postalcode": plz,
         "countrycodes": "de",
         "format": "json",
-        "limit": 1
+        "limit": 1,
     }
-    resp = requests.get(NOMINATIM_URL, params=params, headers=HEADERS)
-    resp.raise_for_status()
-    results = resp.json()
-    return bool(results)
+    try:
+        resp = requests.get(config.NOMINATIM_URL, params=params, headers=config.NOMINATIM_HEADERS,
+                            timeout=config.NOMINATIM_TIMEOUT_SECONDS)
+        resp.raise_for_status()
+        return bool(resp.json())
+    except requests.RequestException as exc:
+        logger.warning("Address validation skipped, Nominatim unavailable: %s", exc)
+        return True
