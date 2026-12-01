@@ -24,9 +24,6 @@ venv/
 # csv of available offers for one addess (used for testing)
 df_check.csv
 
-# Snapshots (for share)
-snapshots/
-
 # Cache files --- this line is commented out for demo purposes (to load data from cache after the providers are down) ---
 # --- add this line back to .gitignore if you don't want your cache pushed to git ---
 # cache/

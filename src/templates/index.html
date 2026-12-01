@@ -46,19 +46,6 @@
 {% endblock %}
 
 {% block scripts %}
-<!-- Pass offers and filters from backend to JS -->
-<script>
-    {% if offers is defined %}
-        window.snapshotOffers = {{ offers|tojson|safe }};
-    {% else %}
-        window.snapshotOffers = null;
-    {% endif %}
-    {% if filters is defined %}
-        window.snapshotFilters = {{ filters|tojson|safe }};
-    {% else %}
-        window.snapshotFilters = null;
-    {% endif %}
-</script>
 <!-- Main JS module -->
 <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
