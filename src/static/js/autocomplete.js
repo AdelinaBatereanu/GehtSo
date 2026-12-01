@@ -31,6 +31,8 @@ class Autocomplete {
             this.timer = setTimeout(() => this.update(), DEBOUNCE_MS);
         });
         input.addEventListener('keydown', event => this.onKeydown(event));
+        // Leaving the field (clicking or tabbing away) closes the list
+        input.addEventListener('blur', () => this.close());
     }
 
     onKeydown(event) {
@@ -96,6 +98,8 @@ class Autocomplete {
             li.setAttribute('role', 'option');
             li.setAttribute('aria-selected', 'false');
             li.textContent = item.display;
+            // Keep the focus in the field, otherwise its blur closes the list before the click lands
+            li.addEventListener('mousedown', event => event.preventDefault());
             li.addEventListener('click', () => this.select(item));
             return li;
         }));
