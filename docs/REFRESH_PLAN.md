@@ -3,6 +3,8 @@
 Goal: make the project good enough to show others. Not a rewrite, not perfect.
 Each phase gets its own branch and is reviewed before the next one starts.
 
+Working agreement: small, focused commits with clear messages, never one commit per phase.
+
 To resume in a new chat: "Read docs/REFRESH_PLAN.md and continue with the next unchecked phase."
 
 ## Decisions already made
@@ -27,7 +29,7 @@ To resume in a new chat: "Read docs/REFRESH_PLAN.md and continue with the next u
 
 ## Phases
 
-### [x] Phase 1: Backend restructure (branch `refactor/backend-structure`, done, awaiting review/merge)
+### [x] Phase 1: Backend restructure (merged in PR #1)
 - `Address` and `Offer` dataclasses (`src/models.py`)
 - `ProviderFetcher` base class with a fixed flow: `fetch_raw()` → `parse()` → `list[Offer]`. Retries and error wrapping are handled once in the base class; fetchers raise errors instead of returning empty results.
 - `OfferCache` class: one cache folder at the project root (`cache/`), the same cache keys as before so existing files still hit, and stale cache is served if the live fetch fails
@@ -40,10 +42,11 @@ To resume in a new chat: "Read docs/REFRESH_PLAN.md and continue with the next u
 - GitHub Actions CI running pytest
 - The `/offers` NDJSON format stays compatible with the current frontend
 
-### [ ] Phase 2: Sharing via URL
+### [x] Phase 2: Sharing via URL (branch `feat/share-via-url`)
 - Remove `POST /share`, `/share/<id>` and `utils/snapshot.py`
 - Share buttons send the current page URL (it already contains address and filters)
 - Render offer text with `textContent`, never `innerHTML`
+- Done: the age filter is now also restored from the URL (it was written but never read). Local leftover folders `src/snapshots/` and `src/utils/snapshots/` are untracked and can be deleted.
 
 ### [ ] Phase 3: Developer view `/dev` (public)
 - NDJSON stream gains typed events (`provider_started`, `provider_done`, `offer`), or `/dev` uses its own endpoint
