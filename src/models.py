@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, fields
 from enum import Enum
 from typing import Any
 
-from src.utils.for_string import make_api_safe
+from src.utils.for_string import make_api_safe, to_ascii
 
 # Vouchers given as a one-off amount are spread over the first two years of the contract.
 PROMO_MONTHS = 24
@@ -22,12 +22,15 @@ class Address:
     city: str
 
     def sanitized(self) -> Address:
-        """ASCII-only, URL-safe version of the address, as sent to the providers."""
-        return Address(*(make_api_safe(value) for value in asdict(self).values()))
+        """ASCII-only version of the address, as sent to the providers (the HTTP clients do the encoding)."""
+        return Address(*(to_ascii(value) for value in asdict(self).values()))
 
     def cache_key(self) -> str:
-        # Kept identical to the original implementation so existing cache files still match.
-        return hashlib.md5(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
+        # Hashes the URL-encoded form, exactly like the original implementation, so the recorded
+        # cache files still match. make_api_safe is idempotent on ASCII input, so the key is the
+        # same whether or not the address was sanitized first.
+        encoded = {key: make_api_safe(value) for key, value in asdict(self).items()}
+        return hashlib.md5(json.dumps(encoded, sort_keys=True).encode()).hexdigest()
 
     def to_dict(self) -> dict[str, str]:
         return asdict(self)

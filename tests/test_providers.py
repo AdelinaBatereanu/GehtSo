@@ -177,3 +177,12 @@ def test_webwunder_sends_one_soap_request_per_connection_type_and_installation()
     assert len(requests) == 6
     assert sum("<gs:installation>true</gs:installation>" in r.body for r in requests) == 3
     assert {r.body.split("<gs:connectionEnum>")[1][:5] for r in requests} == {"FIBER", "DSL</", "CABLE"}
+
+
+def test_address_is_encoded_exactly_once_in_requests():
+    address = Address("Unter den Linden", "77", "10117", "Berlin").sanitized()
+    [byteme] = ByteMeFetcher().describe_requests(address)
+    assert "street=Unter+den+Linden" in byteme.to_public()["url"]  # encoded once, by requests
+    ping = PingPerfectFetcher().describe_requests(address)[0]
+    assert '"street":"Unter den Linden"' in ping.body
+    assert "<gs:street>Unter den Linden</gs:street>" in WebWunderFetcher().describe_requests(address)[0].body
