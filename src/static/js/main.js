@@ -9,11 +9,9 @@ import {
     selectedSort,
     getSelectedConnectionTypes,
     getSelectedProviders,
-    initFilters,
-    setFilterState
+    initFilters
 } from './filters.js';
 
-import { resetShareUrl } from './share.js';
 import { createCard } from './card.js';
 import { updateHistory } from './history.js';
 import { updateSummary } from './summary.js';
@@ -57,8 +55,6 @@ function getParam(name, defaultValue) {
 
 // --- Apply all filters and update results ---
 export function applyFiltersAndUpdateResults() {
-    // Generate share URL each time filters are applied
-    resetShareUrl();
     let filtered = state.allOffers;
 
     // Speed filter
@@ -155,47 +151,15 @@ document.addEventListener('DOMContentLoaded', () => {
         searchBtn.addEventListener('click', triggerSearch);
     }
 
-    // Restore filter state from URL and load snapshot if available
-    if (window.snapshotOffers && Array.isArray(window.snapshotOffers)) {
-        showMainContent();
-
-        state.allOffers = window.snapshotOffers;
-
-        if (window.snapshotFilters) {
-            setFilterState(window.snapshotFilters);
-        }
-        
-        applyFiltersAndUpdateResults();
-        updateSummary && updateSummary();
-        // Hide the loading spinner if present
-        const spinner = document.getElementById('loading-spinner');
-        if (spinner) spinner.style.display = 'none';
-        return; // Don't auto-trigger search if snapshot is loaded
-    }
-
     // If all address fields are present, trigger search
     if (street && houseNumber && plz && city) {
         triggerSearch();
     } else {
-        showSlogan(); // <--- Add this here
+        showSlogan();
     }
 
-    // Create share URL and set up sharing buttons
-    setupShare({
-        getOffers: () => state.allOffers,
-        getFilters: () => ({
-            speed: selectedSpeed,
-            limit: selectedLimit,
-            duration: selectedMaxDuration,
-            tv: selectedTv,
-            connection_types: getSelectedConnectionTypes(),
-            providers: getSelectedProviders(),
-            installation: installCheckbox.checked,
-            age: ageInput.value.trim(),
-            showAllAges: showAllAgesCheckbox.checked,
-            sort: selectedSort,
-        })
-    });
+    // Sharing passes on the current URL, which holds address, filters and sorting
+    setupShare();
 });
 
 
