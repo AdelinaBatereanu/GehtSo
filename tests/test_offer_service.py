@@ -4,7 +4,7 @@ import pytest
 from src.cache import OfferCache
 from src.models import Address, Offer
 from src.offer_service import OfferService, Source
-from src.providers.base import ProviderFetcher
+from src.providers.base import PermanentProviderError, ProviderFetcher
 
 ADDRESS = Address("Hauptstrasse", "5A", "10115", "Berlin")
 OFFER = Offer(provider="Fake", name="Plan", speed_mbps=100, cost_eur=40.0, duration_months=24, connection_type="dsl")
@@ -85,3 +85,15 @@ def test_search_events_list_failed_providers(cache):
     events = list(OfferService([FakeProvider(fail=True)], cache).search_events(ADDRESS))
     assert events[-1]["failed_providers"] == ["Fake"]
     assert events[-1]["total_offers"] == 0
+
+
+def test_permanent_errors_are_not_retried(cache):
+    class NoData(FakeProvider):
+        def fetch_raw(self, address):
+            self.calls += 1
+            raise PermanentProviderError("no data for this address")
+
+    provider = NoData()
+    result = run(provider, cache)
+    assert provider.calls == 1 and result.attempts == 1
+    assert "no data" in result.error

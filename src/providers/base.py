@@ -21,6 +21,10 @@ class ProviderError(Exception):
         self.attempts = attempts
 
 
+class PermanentProviderError(Exception):
+    """A failure that retrying cannot fix (e.g. the provider has no data for this address)."""
+
+
 @dataclass
 class FetchResult:
     offers: list[Offer]
@@ -52,7 +56,10 @@ class ProviderFetcher(ABC):
             try:
                 offers = self.parse(self.fetch_raw(address))
                 return FetchResult(offers=offers, attempts=attempt)
-            except Exception as exc:  # noqa: BLE001 - any failure is retried and then reported
+            except PermanentProviderError as exc:
+                logger.warning("[%s] attempt %d failed permanently: %s", self.name, attempt, exc)
+                raise ProviderError(self.name, str(exc), attempts=attempt) from exc
+            except Exception as exc:  # noqa: BLE001 - any other failure is retried and then reported
                 last_error = exc
                 logger.warning("[%s] attempt %d/%d failed: %s", self.name, attempt, self.max_attempts, exc)
                 if attempt < self.max_attempts:
