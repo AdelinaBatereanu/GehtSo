@@ -27,7 +27,7 @@ To resume in a new chat: "Read docs/REFRESH_PLAN.md and continue with the next u
 
 ## Phases
 
-### [ ] Phase 1: Backend restructure (branch `refactor/backend-structure`)
+### [x] Phase 1: Backend restructure (branch `refactor/backend-structure`, done, awaiting review/merge)
 - `Address` and `Offer` dataclasses (`src/models.py`)
 - `ProviderFetcher` base class with a fixed flow: `fetch_raw()` → `parse()` → `list[Offer]`. Retries and error wrapping are handled once in the base class; fetchers raise errors instead of returning empty results.
 - `OfferCache` class: one cache folder at the project root (`cache/`), the same cache keys as before so existing files still hit, and stale cache is served if the live fetch fails
@@ -69,5 +69,11 @@ To resume in a new chat: "Read docs/REFRESH_PLAN.md and continue with the next u
 - Short "design decisions" section: why streaming, caching and stale fallback, how cleanup works, replay mode
 
 ## Notes and open items
+- **Phase 1 outcome:** new modules `src/config.py`, `src/models.py` (Address, Offer, Installation, promo_price), `src/cache.py` (OfferCache), `src/offer_processing.py` (cleanup), `src/offer_service.py` (OfferService, ProviderResult, Source). Removed `compare_offers.py`, `utils/cache_utils.py`, `utils/data_access_utils.py`. The cache moved to the root `cache/`, and its files were rewritten in the cleaned format (582 → 453 offers, original timestamps kept).
+- `ProviderResult` (source, duration, attempts, raw vs. cleaned count, cache age, error) is what phase 3 should stream to `/dev`.
+- **Expired cache:** the service tries the live API first and only falls back to stale cache after the retries fail, which takes several seconds per provider while the APIs are dead. Locally, keep `CACHE_TIME` large. On HF, phase 3's replay mode should avoid the live path entirely.
+- **ByteMe bug fixed along the way:** pandas parsed `installationService` as a boolean, so comparing it with `'true'` was always False. The new parser reads it correctly. Old cache data still has the old values.
+- **Gunicorn:** streaming responses need `gthread` workers and a long `--timeout` (Servus Speed takes minutes live). Already set in the Procfile; reuse for the HF Dockerfile.
+- **Cache gaps:** "Römerberg 23, 60311 Frankfurt am Main" has no WebWunder file. The files with hash `c6664eb706becd5593a7ad34d13410bd` belong to an address none of the README addresses match.
 - Addresses are passed through `make_api_safe` (URL-encoded, e.g. `Unter+den+Linden`) before reaching the providers, so `requests` encodes them a second time. Behavior is kept as-is because cache keys depend on it and the APIs can't be tested anymore.
 - Demo addresses that are in the cache: see README ("Unter den Linden 77, 10117 Berlin", etc.).
