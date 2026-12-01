@@ -122,7 +122,7 @@ function buildRight(offer) {
 
     priceCol.appendChild(el('div', 'offer-spacer'));
     priceCol.appendChild(el('div', 'small text-end w-100 offer-after',
-        `after 24 month: €${offer.after_two_years_eur.toFixed(2)}`));
+        `after 24 months: €${offer.after_two_years_eur.toFixed(2)}`));
 
     right.appendChild(priceCol);
     return right;
