@@ -1,11 +1,11 @@
 <!--Header-->
 <header class="py-4 mb-4">
     <div class="container-fluid">
-        <div class="d-flex align-items-center" style="margin-left: 4rem; margin-right: 4rem;">
+        <div class="d-flex align-items-center header-inner">
             <a href="{{ url_for('index') }}">
-                <img src="{{ url_for('static', filename='images/GehtSo.svg') }}" alt="GehtSo home" style="height: 3rem; width: auto;">
+                <img src="{{ url_for('static', filename='images/GehtSo.svg') }}" alt="GehtSo home" class="header-logo">
             </a>
-            <span class="ms-4 fs-4 fw-500">Compare internet plans</span>
+            <span class="ms-4 fs-4 fw-500 d-none d-md-inline">Compare internet plans</span>
             <a href="{{ url_for('dev') }}" class="ms-auto text-white header-link">How it works</a>
         </div>
     </div>

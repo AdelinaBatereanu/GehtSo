@@ -411,3 +411,140 @@ ul.suggestions li:hover {
     font-style: italic;
     margin-top: 0.2rem;
 }
+
+/* header: same as before on desktop, tighter on phones */
+.header-inner {
+    margin-left: 4rem;
+    margin-right: 4rem;
+}
+.header-logo {
+    height: 3rem;
+    width: auto;
+}
+@media (max-width: 576px) {
+    .header-inner {
+        margin-left: 0.5rem;
+        margin-right: 0.5rem;
+    }
+    .header-logo {
+        height: 2.25rem;
+    }
+}
+
+/* ---------- offer cards (built in card.js) ---------- */
+.offer-card {
+    font-size: 0.93rem;
+    line-height: 1.2;
+}
+.offer-left {
+    width: 55%;
+    min-width: 0;
+}
+.offer-logo {
+    width: 120px;
+    height: 120px;
+}
+.offer-name-col {
+    font-size: 0.98em;
+}
+.offer-info {
+    height: 95px;
+}
+.offer-badge {
+    font-size: 0.92em;
+}
+.offer-more {
+    cursor: pointer;
+    font-size: 0.93em;
+}
+.offer-more:hover {
+    text-decoration: underline solid;
+}
+.offer-details {
+    border-top: 0.5px solid #6c757d;
+    font-size: 0.92em;
+}
+.offer-right {
+    width: 40%;
+}
+.offer-speed {
+    width: 45%;
+}
+.offer-price-col {
+    width: 55%;
+}
+.offer-price-old {
+    font-size: 0.98em;
+}
+.offer-price-label {
+    font-size: 0.85em;
+}
+.offer-spacer {
+    height: 0.3em;
+}
+.offer-after {
+    font-size: 0.93em;
+}
+
+/* phones: logo + name on top, speed and price in a row below */
+@media (max-width: 576px) {
+    .offer-main {
+        flex-wrap: wrap;
+    }
+    .offer-left {
+        width: 100%;
+    }
+    .offer-logo {
+        width: 64px;
+        height: 64px;
+    }
+    .offer-info {
+        height: auto;
+        margin-bottom: 0.25rem;
+    }
+    .offer-right {
+        width: 100%;
+        margin-top: 0.75rem;
+        padding-top: 0.6rem;
+        border-top: 1px solid #eee;
+        justify-content: space-between !important;
+        align-items: flex-end;
+    }
+    .offer-speed,
+    .offer-price-col {
+        width: auto;
+    }
+    #results-wrapper {
+        min-height: 0;
+    }
+}
+
+/* phones: summary/sort and share rows wrap cleanly */
+@media (max-width: 576px) {
+    #sort-filter-top {
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+        margin-top: 0.75rem;
+    }
+    #sort-filter-top label {
+        white-space: nowrap;
+    }
+    .share-container > span {
+        display: block;
+    }
+    .share-container .share-btn {
+        padding-left: 0 !important;
+        padding-right: 0.9rem !important;
+    }
+}
+
+/* phones: less padding around the address form */
+@media (max-width: 576px) {
+    .left-card-bg {
+        padding-top: 1.5rem !important;
+        padding-bottom: 1.5rem !important;
+    }
+    .address-card {
+        padding-top: 1.25rem !important;
+    }
+}
