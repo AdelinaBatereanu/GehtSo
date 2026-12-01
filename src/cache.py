@@ -52,3 +52,11 @@ class OfferCache:
         self.directory.mkdir(parents=True, exist_ok=True)
         entry = {"timestamp": time.time(), "data": [o.to_dict() for o in offers]}
         self._path(provider, address).write_text(json.dumps(entry, ensure_ascii=False, indent=1))
+
+    def clear(self) -> int:
+        """Delete all cache entries. Returns how many were removed."""
+        removed = 0
+        for path in self.directory.glob("*.json"):
+            path.unlink()
+            removed += 1
+        return removed

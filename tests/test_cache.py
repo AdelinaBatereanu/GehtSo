@@ -35,3 +35,11 @@ def test_demo_addresses_hit_the_committed_cache():
     key = Address("Unter den Linden", "77", "10117", "Berlin").sanitized().cache_key()
     assert (Path(config.RECORDINGS_DIR) / f"ByteMe_{key}.json").exists()
     assert cache.get("ByteMe", Address("Unter den Linden", "77", "10117", "Berlin").sanitized()).offers
+
+
+def test_clear_removes_all_entries(tmp_path):
+    cache = OfferCache(tmp_path, ttl_seconds=60)
+    cache.put("Fake", ADDRESS, [OFFER])
+    cache.put("Other", ADDRESS, [OFFER])
+    assert cache.clear() == 2
+    assert cache.get("Fake", ADDRESS) is None
