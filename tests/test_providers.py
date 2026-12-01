@@ -163,3 +163,10 @@ def test_servusspeed_requests_use_basic_auth_and_describe_the_detail_step():
     assert ids_request.to_public()["headers"]["Authorization"] == "•••"
     assert details_request.url.endswith("/product-details/{productId}") and details_request.note
     assert '"strasse": "Hauptstrasse"' in ids_request.body
+
+
+def test_verbyndich_request_masks_api_key_in_url():
+    [request] = VerbynDichFetcher().describe_requests(Address("Hauptstrasse", "5A", "10115", "Berlin"))
+    assert request.body == "Hauptstrasse;5A;Berlin;10115"
+    assert request.to_public()["url"].endswith("?apiKey=•••&page=0")
+    assert request.allow_redirects is False
