@@ -170,3 +170,10 @@ def test_verbyndich_request_masks_api_key_in_url():
     assert request.body == "Hauptstrasse;5A;Berlin;10115"
     assert request.to_public()["url"].endswith("?apiKey=•••&page=0")
     assert request.allow_redirects is False
+
+
+def test_webwunder_sends_one_soap_request_per_connection_type_and_installation():
+    requests = WebWunderFetcher().describe_requests(Address("Hauptstrasse", "5A", "10115", "Berlin"))
+    assert len(requests) == 6
+    assert sum("<gs:installation>true</gs:installation>" in r.body for r in requests) == 3
+    assert {r.body.split("<gs:connectionEnum>")[1][:5] for r in requests} == {"FIBER", "DSL</", "CABLE"}
