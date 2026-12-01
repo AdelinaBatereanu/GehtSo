@@ -16,13 +16,49 @@ class Autocomplete {
         this.buildUrl = buildUrl;
         this.onSelect = onSelect;
         this.items = [];
+        this.active = -1;  // index of the highlighted suggestion, -1 for none
         this.controller = null;
         this.timer = null;
+
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-controls', list.id);
+        input.setAttribute('aria-expanded', 'false');
+        list.setAttribute('role', 'listbox');
 
         input.addEventListener('input', () => {
             clearTimeout(this.timer);
             this.timer = setTimeout(() => this.update(), DEBOUNCE_MS);
         });
+        input.addEventListener('keydown', event => this.onKeydown(event));
+    }
+
+    onKeydown(event) {
+        if (!this.items.length) return;
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            this.highlight((this.active + 1) % this.items.length);
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            this.highlight(this.active <= 0 ? this.items.length - 1 : this.active - 1);
+        } else if (event.key === 'Enter' && this.active >= 0) {
+            event.preventDefault();  // pick the suggestion instead of starting the search
+            this.select(this.items[this.active]);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            this.close();
+        }
+    }
+
+    highlight(index) {
+        this.active = index;
+        [...this.list.children].forEach((li, i) => {
+            li.classList.toggle('active', i === index);
+            li.setAttribute('aria-selected', String(i === index));
+        });
+        const li = this.list.children[index];
+        li.scrollIntoView({ block: 'nearest' });
+        this.input.setAttribute('aria-activedescendant', li.id);
     }
 
     async update() {
@@ -51,8 +87,14 @@ class Autocomplete {
 
     show(items) {
         this.items = items;
-        this.list.replaceChildren(...items.map(item => {
+        this.active = -1;
+        this.input.removeAttribute('aria-activedescendant');
+        this.input.setAttribute('aria-expanded', String(items.length > 0));
+        this.list.replaceChildren(...items.map((item, i) => {
             const li = document.createElement('li');
+            li.id = `${this.list.id}-${i}`;
+            li.setAttribute('role', 'option');
+            li.setAttribute('aria-selected', 'false');
             li.textContent = item.display;
             li.addEventListener('click', () => this.select(item));
             return li;
@@ -69,6 +111,9 @@ class Autocomplete {
         this.controller?.abort();
         this.controller = null;
         this.items = [];
+        this.active = -1;
+        this.input.removeAttribute('aria-activedescendant');
+        this.input.setAttribute('aria-expanded', 'false');
         this.list.replaceChildren();
     }
 }
