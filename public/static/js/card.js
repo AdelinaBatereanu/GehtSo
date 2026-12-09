@@ -34,7 +34,8 @@ function buildLeft(offer) {
 
     const img = el('img', 'rounded offer-logo');
     img.alt = `${offer.provider} logo`;
-    img.src = `/static/images/${offer.provider}.jpeg`;
+    // File names use hyphens: Vercel's CDN does not serve files with spaces in their names.
+    img.src = `/static/images/${offer.provider.replaceAll(' ', '-')}.jpeg`;
 
     const nameContainer = el('div', 'ms-3 d-flex flex-column justify-content-start offer-name-col');
     const info = el('div', 'offer-info');
