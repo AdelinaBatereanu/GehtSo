@@ -76,12 +76,6 @@ HEADERS = {"User-Agent": "yourProjectTag (yourEmail@mail.com)"}
 flask --app src.app run
 ```
 
-Or for production:
-
-```bash
-gunicorn src.app:app --bind 0.0.0.0:8000 --worker-class gthread --threads 8 --timeout 180
-```
-
 Run the tests with `pip install -r requirements-dev.txt && pytest`.
 
 6. **Open in your browser:**
