@@ -76,7 +76,8 @@ ul.suggestions li {
     padding: 0.5rem;
     cursor: pointer;
 }
-ul.suggestions li:hover {
+ul.suggestions li:hover,
+ul.suggestions li.active {
     background-color: #feece4;
 }
 
