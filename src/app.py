@@ -13,7 +13,8 @@ from src.utils import autocomplete, validation
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-app = Flask(__name__)
+# Static files live in public/static, where Vercel serves them from its CDN; Flask serves them locally.
+app = Flask(__name__, static_folder=config.PROJECT_ROOT / "public" / "static")
 app.secret_key = config.APP_SECRET_KEY
 
 offer_service = OfferService(PROVIDERS, OfferCache(config.CACHE_DIR, config.CACHE_TTL_SECONDS),

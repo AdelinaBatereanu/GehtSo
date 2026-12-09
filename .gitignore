@@ -29,3 +29,6 @@ df_check.csv
 # cache/
 # Local working notes
 notes/
+
+# Vercel CLI project link
+.vercel/
